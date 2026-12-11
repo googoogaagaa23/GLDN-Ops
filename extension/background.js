@@ -1,5 +1,6 @@
 importScripts(
   'deployment-channel.js',
+  'updater-background.js',
   'companion-setup-core.js',
   'companion-setup-background.js',
   'config.example.js',
@@ -429,7 +430,7 @@ async function updaterRequest(path, options = {}) {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result?.ok === false) {
-      throw new Error(result?.error || `GLDN Ops updater returned HTTP ${response.status}.`);
+      throw Object.assign(new Error(result?.error || `GLDN Ops updater returned HTTP ${response.status}.`), { updaterResponse: true });
     }
     return result;
   } catch (error) {
@@ -2237,6 +2238,14 @@ async function queueRuntimeReload({ returnUrl = '', sourceTabId = null, sourceTa
   setTimeout(() => chrome.runtime.reload(), 350);
 }
 
+const verifiedUpdater = globalThis.GLDN_UPDATER_BACKGROUND.create({
+  request: updaterRequest, get: storageGet, set: storageSet,
+  guard: assertUpdaterIdle, reload: queueRuntimeReload,
+  open: (page) => openOrFocusExtensionPage(page, true),
+  version: EXTENSION_VERSION, extensionId: chrome.runtime.id,
+  pageUrl: chrome.runtime.getURL('update.html')
+});
+
 async function updateExtensionAndReload(message = {}, sender = {}) {
   await assertUpdaterIdle('Updating GLDN Ops');
   if (globalThis.GLDN_DEPLOYMENT_CHANNEL === 'webstore') {
@@ -2246,23 +2255,7 @@ async function updateExtensionAndReload(message = {}, sender = {}) {
     }));
   }
   recordExtensionLog({ source: 'updater', level: 'info', operation: 'update', message: 'Verified extension update requested.' });
-  const result = await updaterRequest('/update', { method: 'POST', body: {}, timeoutMs: 180000 });
-  const diskVersion = String(result.currentVersion || result.diskVersion || '');
-  const needsRuntimeReload = Boolean(
-    result.updated
-    || (diskVersion && diskVersion !== EXTENSION_VERSION)
-    || message.reloadWhenCurrent === true
-  );
-  if (needsRuntimeReload) {
-    await queueRuntimeReload({
-      returnUrl: message.returnUrl,
-      sourceTabId: Number.isInteger(message.sourceTabId) ? message.sourceTabId : sender?.tab?.id,
-      sourceTabUrl: sender?.tab?.url,
-      reason: 'verified-update',
-      targetVersion: diskVersion
-    });
-  }
-  return { ...result, runtimeVersion: EXTENSION_VERSION, diskVersion, reloading: needsRuntimeReload };
+  return verifiedUpdater.start(message, sender);
 }
 
 async function rollbackExtensionAndReload(message = {}, sender = {}) {
@@ -2297,6 +2290,7 @@ async function checkUpdaterDiskVersion() {
     return { ok: false, unavailable: true };
   }
   const diskVersion = String(status.diskVersion || '');
+  if (status.updateInProgress) return { ok: true, deferred: true, updating: true };
   if (!diskVersion || diskVersion === EXTENSION_VERSION) {
     await storageSet({ gldnUpdaterAutoReloadAttempt: null, gldnUpdaterDeferredReload: null });
     return { ok: true, current: true, diskVersion };
@@ -7435,6 +7429,9 @@ pauseIncompatibleEbayProfit('worker-start').catch((error) => {
   recordExtensionLog({ source: 'ebay-profit', operation: 'version-migration', message: error.message });
 });
 seedAutomaticDashboardSetup('worker-start');
+verifiedUpdater.resume().catch((error) => {
+  recordExtensionLog({ source: 'updater', operation: 'resume-update-screen', message: error.message });
+});
 scheduleDashboardRetry();
 scheduleUpdaterCheck();
 scheduleLocalControl();
@@ -7937,6 +7934,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         recordExtensionLog({ source: 'updater', operation: 'update', message: error.message });
         sendResponse({ ok: false, error: error.message });
       });
+    return true;
+  }
+
+  if (message.type === 'advanceExtensionUpdate') {
+    verifiedUpdater.advance(message, sender)
+      .then(sendResponse)
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
 

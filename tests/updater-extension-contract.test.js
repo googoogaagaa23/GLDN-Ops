@@ -15,7 +15,8 @@ test('extension exposes verified update, current-file reload, and rollback contr
   assert.match(popupHtml, /id="rollbackExtension"[^>]*>Roll Back &amp; Reload<\/button>/);
   assert.match(popupJs, /type: 'updateExtension'/);
   assert.match(popupJs, /type: 'rollbackExtension'/);
-  assert.match(background, /POST \/v1\/update|updaterRequest\('\/update'/);
+  assert.match(background, /GLDN_UPDATER_BACKGROUND\.create/);
+  assert.match(fs.readFileSync('extension/updater-background.js', 'utf8'), /deps.request\('\/update'/);
   assert.match(background, /updaterRequest\('\/rollback'/);
 });
 
@@ -40,6 +41,9 @@ test('background checks shared disk version without an infinite reload loop', ()
 });
 
 test('one-time setup can safely replace a folder whose updater is already running', () => {
+  assert.match(bootstrap, /main\/downloads\/GLDN-Ops-latest\.zip/);
+  assert.doesNotMatch(bootstrap, /main\/dist\/GLDN-Ops-latest\.zip/);
+  assert.match(bootstrap, /ProgressPreference = 'SilentlyContinue'/);
   assert.match(agent, /updater-agent\.pid/);
   assert.match(agent, /processStartTimeUtc/);
   assert.match(agent, /processId = \$PID/);

@@ -66,6 +66,7 @@ test("failed dashboard writes queue and later retry without losing identity", as
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, "extension", "config.example.js"), "utf8"), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, "extension", "foundation.js"), "utf8"), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(root, "extension", "updater-background.js"), "utf8"), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, "extension", "background.js"), "utf8"), sandbox);
 
   const failed = await sandbox.handleSync("marketplaceProfit", {

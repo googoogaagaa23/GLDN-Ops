@@ -577,7 +577,13 @@ function Invoke-AgentAction {
   $target = Resolve-GldnExtensionRequestTarget -ExtensionId $extensionId -FallbackInstallRoot $InstallRoot
   $targetRoot = [string]$target.installRoot
   $result = switch ($Name) {
-    "Status" { Get-GldnUpdaterStatus -InstallRoot $targetRoot -MetadataUrl $MetadataUrl -Refresh:$Refresh }
+    "Status" {
+      $busy = Test-AgentUpdateBusy
+      $status = Get-GldnUpdaterStatus -InstallRoot $targetRoot -MetadataUrl $MetadataUrl -Refresh:($Refresh -and -not $busy)
+      $status | Add-Member -NotePropertyName asyncUpdates -NotePropertyValue $true -Force
+      $status | Add-Member -NotePropertyName updateInProgress -NotePropertyValue $busy -Force
+      $status
+    }
     "Update" {
       Invoke-GldnExtensionUpdate -InstallRoot $targetRoot -MetadataUrl $MetadataUrl -MetadataPath $MetadataPath -SourceZipPath $SourceZipPath -Force:$Force
     }
@@ -585,12 +591,74 @@ function Invoke-AgentAction {
       [pscustomobject]@{ ok = $true; versions = @(Get-GldnSnapshots $targetRoot) | Select-Object id, version, reason, createdAt }
     }
     "Rollback" {
+      if (Test-AgentUpdateBusy) { throw 'Wait for the current verified update before rolling back.' }
       $requestedId = if ($Body -and $Body.snapshotId) { [string]$Body.snapshotId } else { $SnapshotId }
       Invoke-GldnExtensionRollback -InstallRoot $targetRoot -SnapshotId $requestedId
     }
     default { throw "Unknown updater action: $Name" }
   }
   return Add-AgentTargetMetadata -Value $result -Target $target
+}
+
+$script:AgentUpdates = @{}
+
+function Complete-AgentUpdate($Job) {
+  if ($Job.worker -and $Job.handle.IsCompleted) {
+    try {
+      $output = @($Job.worker.EndInvoke($Job.handle))
+      $Job.result = $output | Select-Object -Last 1
+      if (-not $Job.result) { $Job.result = [pscustomobject]@{ ok = $false; error = 'The update worker returned no verified result.' } }
+    } catch { $Job.result = [pscustomobject]@{ ok = $false; error = $_.Exception.Message } }
+    finally { $Job.worker.Dispose(); $Job.worker = $null }
+  }
+}
+
+function Test-AgentUpdateBusy {
+  foreach ($job in @($script:AgentUpdates.Values)) {
+    Complete-AgentUpdate $job
+    if ($job.worker) { return $true }
+  }
+  return $false
+}
+
+function Start-AgentUpdate([string]$ExtensionId) {
+  $target = Resolve-GldnExtensionRequestTarget -ExtensionId $ExtensionId -FallbackInstallRoot $InstallRoot
+  foreach ($job in @($script:AgentUpdates.Values)) {
+    Complete-AgentUpdate $job
+    if ($job.worker) {
+      if ($job.extensionId -ceq $ExtensionId -and $job.installRoot -ieq $target.installRoot) {
+        return [pscustomobject]@{ ok = $true; pending = $true; jobId = $job.id }
+      }
+      throw 'Another GLDN update is running on this computer. Wait for it to finish.'
+    }
+    if ($job.startedAt -lt [DateTime]::UtcNow.AddHours(-1)) { $script:AgentUpdates.Remove($job.id) }
+  }
+  $worker = [PowerShell]::Create()
+  [void]$worker.AddScript({
+    param($CorePath, $Root, $Feed, $Metadata, $Zip, $ForceUpdate)
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+      . $CorePath
+      Invoke-GldnExtensionUpdate -InstallRoot $Root -MetadataUrl $Feed -MetadataPath $Metadata -SourceZipPath $Zip -Force:$ForceUpdate
+    } catch { [pscustomobject]@{ ok = $false; error = $_.Exception.Message } }
+  }).AddArgument((Join-Path $PSScriptRoot 'gldn-update-core.ps1')).AddArgument([string]$target.installRoot).AddArgument($MetadataUrl).AddArgument($MetadataPath).AddArgument($SourceZipPath).AddArgument([bool]$Force)
+  $id = [guid]::NewGuid().ToString('N')
+  $job = [pscustomobject]@{ id = $id; extensionId = $ExtensionId; installRoot = [string]$target.installRoot; startedAt = [DateTime]::UtcNow; worker = $worker; handle = $null; result = $null }
+  try { $job.handle = $worker.BeginInvoke() } catch { $worker.Dispose(); throw }
+  $script:AgentUpdates[$id] = $job
+  return [pscustomobject]@{ ok = $true; pending = $true; jobId = $id }
+}
+
+function Get-AgentUpdate([string]$ExtensionId, [string]$JobId) {
+  $target = Resolve-GldnExtensionRequestTarget -ExtensionId $ExtensionId -FallbackInstallRoot $InstallRoot
+  $job = @($script:AgentUpdates.Values | Where-Object {
+    $_.extensionId -ceq $ExtensionId -and $_.installRoot -ieq $target.installRoot -and (-not $JobId -or $_.id -ceq $JobId)
+  } | Sort-Object startedAt -Descending) | Select-Object -First 1
+  if (-not $job) { throw 'The updater job is no longer available. Run the latest GLDN Setup, then try again.' }
+  Complete-AgentUpdate $job
+  if ($job.worker) { return [pscustomobject]@{ ok = $true; pending = $true; jobId = $job.id } }
+  return $job.result
 }
 
 if ($Action -ne "Serve") {
@@ -748,7 +816,14 @@ try {
           Send-HttpJson $request 200 (Invoke-AgentAction -Name "Status" -Refresh:$refresh -RequestOrigin ([string]$request.headers["origin"]) -RequestExtensionId ([string]$request.headers["x-gldn-extension-id"]))
         }
         "GET /v1/versions" { Send-HttpJson $request 200 (Invoke-AgentAction -Name "Versions" -RequestOrigin ([string]$request.headers["origin"]) -RequestExtensionId ([string]$request.headers["x-gldn-extension-id"])) }
-        "POST /v1/update" { Send-HttpJson $request 200 (Invoke-AgentAction -Name "Update" -Body $body -RequestOrigin ([string]$request.headers["origin"]) -RequestExtensionId ([string]$request.headers["x-gldn-extension-id"])) }
+        "GET /v1/update/status" { Send-HttpJson $request 200 (Get-AgentUpdate ([string]$request.headers['x-gldn-extension-id']) (Get-AgentQueryValue -Uri $uri -Name 'jobId')) }
+        "POST /v1/update" {
+          if ($body.async -eq $true) { Send-HttpJson $request 200 (Start-AgentUpdate ([string]$request.headers['x-gldn-extension-id'])) }
+          else {
+            if (Test-AgentUpdateBusy) { throw 'Another GLDN update is already running.' }
+            Send-HttpJson $request 200 (Invoke-AgentAction -Name "Update" -Body $body -RequestOrigin ([string]$request.headers["origin"]) -RequestExtensionId ([string]$request.headers["x-gldn-extension-id"]))
+          }
+        }
         "POST /v1/rollback" { Send-HttpJson $request 200 (Invoke-AgentAction -Name "Rollback" -Body $body -RequestOrigin ([string]$request.headers["origin"]) -RequestExtensionId ([string]$request.headers["x-gldn-extension-id"])) }
         "POST /v1/control/commands" { Send-HttpJson $request 200 (Add-AgentControlCommand -Body $body) }
         "GET /v1/control/next" { Send-HttpJson $request 200 (Get-AgentNextControlCommand -ExtensionId ([string]$request.headers["x-gldn-extension-id"]) -ProfileToken ([string]$request.headers['x-gldn-profile-token'])) }
@@ -764,6 +839,9 @@ try {
   }
 } finally {
   $listener.Stop()
+  foreach ($job in @($script:AgentUpdates.Values)) {
+    if ($job.worker) { $job.worker.Stop(); $job.worker.Dispose() }
+  }
   if (Test-Path -LiteralPath $agentPidPath) {
     try {
       $pidRecord = Get-Content -Raw -LiteralPath $agentPidPath | ConvertFrom-Json

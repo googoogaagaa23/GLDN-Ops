@@ -1,4 +1,4 @@
-$script:GldnUpdaterVersion = "1.2.0"
+$script:GldnUpdaterVersion = "1.3.0"
 $script:GldnDefaultMetadataUrl = "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/downloads/latest.json"
 
 function Get-GldnDefaultInstallRoot {
@@ -123,8 +123,8 @@ function Read-GldnReleaseMetadata {
   if ($MetadataPath) {
     $text = Get-Content -Raw -LiteralPath (Resolve-Path -LiteralPath $MetadataPath).Path
   } else {
-    $response = Invoke-WebRequest -UseBasicParsing -Uri $MetadataUrl -TimeoutSec 15
-    $text = [string]$response.Content
+    $response = Invoke-GldnReleaseRequest -Uri $MetadataUrl -TimeoutSec 15 -Metadata
+    $text = if ($response.RawContentStream) { [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) } else { [string]$response.Content }
   }
   $text = ([string]$text).TrimStart([char]0xFEFF)
   $metadata = $text | ConvertFrom-Json
@@ -136,6 +136,30 @@ function Read-GldnReleaseMetadata {
     throw "Release metadata contains an invalid SHA-256 value."
   }
   return $metadata
+}
+
+function Invoke-GldnReleaseRequest {
+  param([string]$Uri, [int]$TimeoutSec = 120, [string]$OutFile = "", [switch]$Metadata)
+  $previousProgress = $ProgressPreference
+  $ProgressPreference = 'SilentlyContinue'
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $requestUri = $Uri
+    if ($Metadata) {
+      $separator = if ($Uri.Contains('?')) { '&' } else { '?' }
+      $requestUri = "$Uri${separator}gldnCheck=$([DateTime]::UtcNow.Ticks)"
+    }
+    for ($attempt = 0; $attempt -lt 2; $attempt++) {
+      try {
+        $options = @{ UseBasicParsing = $true; Uri = $requestUri; TimeoutSec = $TimeoutSec; Headers = @{ 'Cache-Control' = 'no-cache'; Pragma = 'no-cache' } }
+        if ($OutFile) { $options.OutFile = $OutFile }
+        return Invoke-WebRequest @options
+      } catch {
+        if ($attempt -eq 1) { throw }
+        Start-Sleep -Milliseconds 500
+      }
+    }
+  } finally { $ProgressPreference = $previousProgress }
 }
 
 function Test-GldnZipEntries {
@@ -258,7 +282,7 @@ function Invoke-GldnExtensionUpdate {
     if ($SourceZipPath) {
       Copy-Item -LiteralPath (Resolve-Path -LiteralPath $SourceZipPath).Path -Destination $zipPath -Force
     } else {
-      Invoke-WebRequest -UseBasicParsing -Uri ([string]$metadata.url) -OutFile $zipPath -TimeoutSec 120
+      Invoke-GldnReleaseRequest -Uri ([string]$metadata.url) -OutFile $zipPath -TimeoutSec 120 | Out-Null
     }
     $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
     if ($actualHash -ne ([string]$metadata.sha256).ToUpperInvariant()) {

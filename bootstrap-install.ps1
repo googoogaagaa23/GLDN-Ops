@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$repoZip = "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/dist/GLDN-Ops-latest.zip"
+$repoZip = "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/downloads/GLDN-Ops-latest.zip"
 $tempRoot = Join-Path $env:TEMP ("gldn-ops-install-" + [guid]::NewGuid().ToString("N"))
 $zipPath = Join-Path $tempRoot "GLDN-Ops-main.zip"
 $extractRoot = Join-Path $tempRoot "extract"
@@ -103,7 +103,9 @@ try {
     Copy-Item -LiteralPath $resolvedSourceZip -Destination $zipPath -Force
   } else {
     Write-Host "Downloading GLDN Ops..."
-    Invoke-WebRequest -Uri $repoZip -OutFile $zipPath
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -UseBasicParsing -Uri ($repoZip + '?gldnCheck=' + [DateTime]::UtcNow.Ticks) -OutFile $zipPath -TimeoutSec 180
   }
   Expand-Archive -LiteralPath $zipPath -DestinationPath $extractRoot -Force
   $sourceManifest = Get-ChildItem -LiteralPath $extractRoot -Recurse -File -Filter "manifest.json" |

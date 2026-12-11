@@ -1,5 +1,15 @@
 # GLDN Ops Changelog
 
+## v3.12.65 - 2026-12-10
+
+- Update & Reload opens a persistent progress tab immediately instead of holding the popup's thirty-second request open.
+- Helper v1.3.0 runs verified downloads in a background job while status requests remain responsive; repeated clicks reuse the active job.
+- Pending jobs recover after popup closure or extension service-worker restart. Reload waits for a confirmed installed version.
+- Release-feed requests bypass stale caches, tolerate one transient network failure, and decode UTF-8 metadata consistently. Windows PowerShell download progress rendering is suppressed.
+- Existing checksums, no-downgrade behavior, rollback snapshots, profile identity and saved settings are preserved. Older stuck helpers can recover using the latest full Setup.
+- Full Setup now downloads the current published bundle under downloads, not the obsolete dist bundle. Installer requests bypass stale caches and have bounded timeouts.
+- Verification: unit and isolated slow-feed updater tests; full release checks and public artifact verification recorded in release notes. An affected-computer button test remains pending.
+
 ## v3.12.64 - 2026-10-25
 
 - Add Find Amazon order, Open Trackerbot and Profiles directly to eBay order-details and return pages. Recover the original order's saved note/SKU when a return omits them.

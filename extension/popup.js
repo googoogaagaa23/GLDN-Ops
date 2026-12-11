@@ -1820,7 +1820,10 @@ document.getElementById('updateExtension').addEventListener('click', async () =>
       reloadWhenCurrent: true
     });
     if (!response?.ok) throw new Error(response?.error || 'Verified update failed.');
-    if (response.reloading) {
+    if (response.pending) {
+      setMessage(response.message || 'Update progress opened in a separate GLDN tab.');
+      updateExtensionButton.disabled = false;
+    } else if (response.reloading) {
       setMessage(`Verified files v${response.currentVersion || response.diskVersion}. Reloading running v${response.runtimeVersion || EXTENSION_VERSION}...`);
     } else {
       setMessage(response.message || 'GLDN Ops is already current.');

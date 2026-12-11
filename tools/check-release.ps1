@@ -270,6 +270,9 @@ if ($LASTEXITCODE -ne 0) {
   throw "Updater update/rollback/checksum/loopback fixture failed."
 }
 
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'tests\updater-async-fixture.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Asynchronous updater slow-download fixture failed.' }
+
 if (-not $SkipDashboardContract) {
   & (Join-Path $repoRoot "tools\test-dashboard-contract.ps1")
   if ($LASTEXITCODE -ne 0) {

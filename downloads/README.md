@@ -7,19 +7,19 @@
 Run Setup once on each Windows computer. Load the stable extension folder once
 in every intended Chrome profile. Later updates use **Update & Reload**.
 
-SHA-256: 7C1DF39D9961E05499E23720797790223C25F5457AFE5798A54C03F2C3AC585F
+SHA-256: 1C86BDF7CCE1C7EBFF6C72D5EA8A59137E0BDC35B5E88C6D7B1ADA7EE562669D
 
 ## Current extension package
 
-- [Download GLDN Ops v3.12.64](./GLDN-Ops-extension-v3.12.64.zip)
+- [Download GLDN Ops v3.12.65](./GLDN-Ops-extension-v3.12.65.zip)
 
-SHA-256: 2D73457AEDB6445B5B2F6686352030EAA93A45AC4A70F681FDBB1AE62445B8A8
+SHA-256: E74C60507E4F60AAADF47C7998A9B2F7C4B62FC7D1A0B427EC5F393FFCB77302
 
 ## Current full local bundle
 
-- [Download the GLDN Ops v3.12.64 local bundle](./GLDN-Ops-local-v3.12.64.zip)
+- [Download the GLDN Ops v3.12.65 local bundle](./GLDN-Ops-local-v3.12.65.zip)
 
-SHA-256: E221AB07CC8464DC34DDE724ADFF68373B682DE7F4E9121F330F9D1ECBC1BB52
+SHA-256: 0F2DE8CFF9D97A6B1FDE796BCBCC105A9E7528EB218B3054C434287932B4569A
 
 ## Standalone Product Hunter
 
@@ -34,4 +34,4 @@ brand name alone does not stop a product. It sends no candidate directly to
 Bulk Poster and does not list or approve products for eBay.
 
 The complete machine-readable file list is in
-[release-manifest-v3.12.64.json](./release-manifest-v3.12.64.json).
+[release-manifest-v3.12.65.json](./release-manifest-v3.12.65.json).

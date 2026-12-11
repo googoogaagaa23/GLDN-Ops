@@ -1,5 +1,14 @@
 GLDN Ops v3.12.64
 
+v3.12.65 Update & Reload timeout recovery:
+- Update & Reload opens a separate progress tab immediately; closing the popup no longer loses the update status.
+- The latest full Setup includes helper v1.3.0, which keeps answering status requests while it downloads and verifies the update.
+- Repeated clicks reuse the running update. GLDN reloads only after the helper confirms the verified installed version.
+- Feed checks bypass stale caches; transient downloads retry once, UTF-8 metadata is decoded correctly, and Windows PowerShell progress rendering is disabled.
+- Existing checksum checks, rollback snapshots, no-downgrade rules and saved settings are kept.
+- If an older helper is already stuck, run the latest GLDN-Ops-Setup.exe once on that computer, then use Update & Reload. An extension-only update cannot replace the Windows helper.
+- Isolated updater and browser checks do not prove the button has been re-tested on the user's affected computer.
+
 v3.12.64 Amazon and Trackerbot order links:
 - Find Amazon order and Open Trackerbot appear on eBay order-details and return pages.
 - Trackerbot is searched by the exact eBay order ID. Supplier order ID and email are read from that row, not from product-title guesses or converted tracking numbers.

@@ -1,6 +1,6 @@
 globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
-  "version": "3.12.64",
-  "updated": "2026-10-25",
+  "version": "3.12.65",
+  "updated": "2026-12-10",
   "safetyRule": "Final marketplace actions require explicit action-time approval. GLDN Ops must stop before eBay Continue, eBay Save, final listing Submit, purchase, or any equivalent irreversible action unless the operator approves that exact action.",
   "statusDefinitions": {
     "LIVE PASS": "Current signed-in evidence and exact readback prove the documented result.",
@@ -1078,6 +1078,9 @@ globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
       "output": "Health report, error log, diagnostic report, and restorable settings backup.",
       "recovery": [
         "Do not clear evidence before copying it.",
+        "Update & Reload opens a separate progress tab. Helper v1.3.0 keeps status available during verified downloads; closing the popup does not cancel the job.",
+        "If an older helper is already timing out, download and run the latest GLDN Setup once on that computer, then reload the existing extension. Extension-only updates cannot replace the Windows helper.",
+        "A timeout is not proof that an update failed or succeeded. Check the progress screen and confirmed loaded version before repeating it.",
         "F-11 controlled error storage and export are live-proven in Profile 2.",
         "U-02 installed-popup tab persistence still needs manual confirmation."
       ],

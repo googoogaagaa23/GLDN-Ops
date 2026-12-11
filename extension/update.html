@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Update GLDN Ops</title>
+  <link rel="stylesheet" href="update.css">
+</head>
+<body>
+  <main>
+    <header><img src="icons/icon48.png" alt=""><h1>Update GLDN Ops</h1><span id="version"></span></header>
+    <h2 id="heading">Checking the latest release</h2>
+    <progress id="progress" aria-label="Update progress"></progress>
+    <p id="status" role="status" aria-live="polite">Connecting to this computer's updater...</p>
+    <p id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="retry" hidden>Check Again</button>
+      <a id="repair" href="https://github.com/googoogaagaa23/GLDN-Ops/raw/refs/heads/main/downloads/GLDN-Ops-Setup.exe" hidden>Download GLDN Setup</a>
+    </div>
+  </main>
+  <script src="update.js"></script>
+</body>
+</html>

@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
-Last updated: 2026-10-25
-Current local manifest: 3.12.64
+Last updated: 2026-12-10
+Current local manifest: 3.12.65
+
+v3.12.65 repairs Update & Reload's thirty-second popup timeout. A persistent progress tab starts/polls helper v1.3.0 background jobs without blocking the loopback listener. Duplicate clicks reuse jobs, service-worker restarts recover pending status, and a confirmed installed version is required before reload. The result screen reopens once after a real Chrome runtime reload and confirms its loaded manifest. Release requests bypass stale caches, retry transient failures once, decode UTF-8 bytes and suppress Windows PowerShell progress rendering. Full Setup uses the current downloads bundle, not the obsolete dist URL. Checksum, no-downgrade, snapshots, profile identity and saved configuration remain. Unit, slow-feed helper and desktop/mobile real-reload checks are isolated fixture evidence only. The affected-computer installed-button test remains PARTIAL.
 
 v3.12.64 adds read-only Amazon/Trackerbot order links to native eBay orders and returns. Exact eBay-ID Trackerbot searches supply Amazon order IDs and email evidence; explicit same-computer Chrome mappings use helper v1.2.0, which requires the latest Setup once per computer. Missing matches may open a labeled ASIN history search, while conflicting records/accounts stop. Local mappings/minimal links survive helper reinstalls outside the install folder. Automated browser and mock-launch checks do not claim real Amazon profile access. The reported example was manually matched in signed-in Trackerbot; end-to-end extension routing remains PARTIAL.
 

@@ -1,6 +1,6 @@
 # GLDN Ops Feature Guide
 
-Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.64. Do not edit the generated Markdown or extension HTML directly.
+Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.65. Do not edit the generated Markdown or extension HTML directly.
 
 GLDN Ops assists marketplace workflows. It does not replace eBay, Amazon, Poshmark, Walmart, EcomSniper, or the shared Tasks sheet.
 
@@ -1644,6 +1644,9 @@ Health report, error log, diagnostic report, and restorable settings backup.
 ### Failure Recovery
 
 - Do not clear evidence before copying it.
+- Update & Reload opens a separate progress tab. Helper v1.3.0 keeps status available during verified downloads; closing the popup does not cancel the job.
+- If an older helper is already timing out, download and run the latest GLDN Setup once on that computer, then reload the existing extension. Extension-only updates cannot replace the Windows helper.
+- A timeout is not proof that an update failed or succeeded. Check the progress screen and confirmed loaded version before repeating it.
 - F-11 controlled error storage and export are live-proven in Profile 2.
 - U-02 installed-popup tab persistence still needs manual confirmation.
 

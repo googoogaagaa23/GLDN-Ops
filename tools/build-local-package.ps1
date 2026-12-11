@@ -18,6 +18,7 @@ $latestPath = Join-Path $distRoot "GLDN-Ops-latest.zip"
 
 $extensionFiles = @(
   'deployment-channel.js', 'ops-health.html', 'ops-health.css', 'ops-health.js', 'ops-health-core.js', 'ops-health-background.js',
+  'updater-background.js', 'update.html', 'update.css', 'update.js',
   'workflow-guide-data.js', 'workflow-guide.css', 'workflow-guide.js',
   "manifest.json", "config.example.js", "dashboard-default.json", "theme-catalog.js", "foundation.js", "shared.js", "control-heartbeat.js", "profit-audit.js", "profit-backfill.js", "profit-backfill-background.js", "sniping-audit.js", "subscribe-save.js",
   "companion-setup-core.js", "companion-setup-background.js", "companion-setup-page.js", "companion-setup.html", "companion-setup.js", "companion-setup.css",

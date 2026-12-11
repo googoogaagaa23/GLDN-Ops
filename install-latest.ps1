@@ -6,6 +6,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $scriptUrl = "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/bootstrap-install.ps1"
 $scriptPath = if ($BootstrapScriptPath) {
   (Resolve-Path -LiteralPath $BootstrapScriptPath).Path
@@ -32,7 +34,7 @@ try {
     Write-Host "Using the verified bootstrap included in GLDN Ops Setup..."
   } else {
     Write-Host "Downloading the verified GLDN Ops installer..."
-    Invoke-WebRequest -UseBasicParsing -Uri $scriptUrl -OutFile $scriptPath
+    Invoke-WebRequest -UseBasicParsing -Uri ($scriptUrl + '?gldnCheck=' + [DateTime]::UtcNow.Ticks) -OutFile $scriptPath -TimeoutSec 30
   }
 
   $arguments = @(
