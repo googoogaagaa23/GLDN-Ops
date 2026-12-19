@@ -22,7 +22,7 @@ globalThis.GLDN_OFFER_START = async () => {
   };
   function inputs() { return {...Object.fromEntries(fields.map(id => [id,$(id).value])),topRatedPlus:$('topRatedPlus').checked}; }
   function calculation() {
-    $('feeSource').href = ['', 'None','Starter'].includes($('plan').value) ? C.SOURCES.selling : C.SOURCES.store;
+    $('feeSource').href = ['None','Starter'].includes($('plan').value) ? C.SOURCES.selling : C.SOURCES.store;
     dom.querySelectorAll('.custom').forEach(e => { e.hidden = $('category').value !== 'custom'; });
     try {
       const values = inputs(), result = C.estimate(values), offered = C.estimate({...values,sale:$('buyerOffer').value});
@@ -37,21 +37,31 @@ globalThis.GLDN_OFFER_START = async () => {
         ['Variable final value fee',result.variable],['Top Rated Plus discount',-result.discount],['Per-order fee',result.orderFee],
         ['Performance surcharge',result.surcharge],['International fee',result.international],['Advertising estimate',result.ads],['Other costs',result.other]];
       $('breakdown').innerHTML = rows.map(([name,n]) => '<tr><td>' + esc(name) + '</td><td>' + money(n) + '</td></tr>').join('');
-      $('assumptions').textContent = [...result.warnings,...(!state.manualCost && state.amazon?.priceWarning ? [state.amazon.priceWarning] : [])].join(' | ');
+      const notes = [...result.warnings];
+      if (!state.manualCost && state.amazon?.priceWarning) notes.push(state.amazon.priceWarning);
+      $('assumptions').replaceChildren(...notes.map(text => {
+        const item = document.createElement('li'); item.textContent = text; return item;
+      }));
     } catch(e) {
       $('offerProfit').textContent = '--'; $('counterProfit').textContent = '--'; $('margin').textContent = '--';
-      $('estimateBasis').textContent = 'Awaiting valid price and costs'; $('estimateBasis').removeAttribute('data-preliminary');
-      $('breakdown').replaceChildren(); $('assumptions').textContent = e.message;
+      $('estimateBasis').textContent = e.message; $('estimateBasis').removeAttribute('data-preliminary');
+      $('breakdown').replaceChildren(); $('assumptions').replaceChildren();
     }
   }
   function feedbackRender() {
     if (!state.feedback) return;
     const s = C.feedbackSummary(state.feedback);
     for (const rating of ['positive','neutral','negative']) $(rating).textContent = s[rating] + ' / ' + (s.percentages[rating] === null ? '--' : s.percentages[rating].toFixed(1) + '%');
-    $('feedbackStatus').textContent = s.pagesComplete && !s.complete
-      ? 'All pages read: ' + s.total + ' readable ratings | eBay reports ' + state.feedback.total + ' | ' + state.feedback.pages + ' pages. Header total differs; percentages use the readable ratings.'
-      : (s.complete ? 'Complete' : 'Partial') + ': ' + s.total + ' of ' + (state.feedback.total ?? '?') + ' feedback entries | ' + state.feedback.pages + ' pages' + (state.feedback.error ? ' | ' + state.feedback.error : '');
-    $('comments').innerHTML = state.feedback.rows.filter(r => r.rating !== 'positive').map(r => '<div class="comment"><strong class="' + esc(r.rating) + '">' + esc(r.rating) + '</strong>' + esc(r.comment) + '<small>' + esc(r.seller + ' | ' + r.when) + '</small></div>').join('') || '<p class="boundary">' + (s.pagesComplete ? 'No negative or neutral entries among the readable ratings in this scan.' : 'No negative or neutral entries found so far.') + '</p>';
+    const progress = s.pagesComplete && !s.complete
+      ? 'All pages read: ' + s.total + ' readable ratings | eBay reports ' + s.reported
+      : (s.complete ? 'Complete' : 'Partial') + ': ' + s.total + ' of ' + (s.reported ?? '?') + ' feedback entries';
+    const pages = state.feedback.pages;
+    $('feedbackStatus').textContent = [progress, pages + (pages === 1 ? ' page' : ' pages'),
+      s.blank && s.blank + ' blank', s.unreadable && s.unreadable + ' unreadable',
+      s.pagesComplete && s.difference > 0 && s.difference + ' not displayed by eBay',
+      s.pagesComplete && s.difference < 0 && 'More rows than eBay reports',
+      !s.complete && s.total && 'Percentages use readable ratings only', state.feedback.error].filter(Boolean).join(' | ');
+    $('comments').innerHTML = state.feedback.rows.filter(r => ['neutral','negative'].includes(r.rating)).map(r => '<div class="comment"><strong class="' + esc(r.rating) + '">' + esc(r.rating) + '</strong>' + esc(r.comment) + '<small>' + esc(r.seller + ' | ' + r.when) + '</small></div>').join('') || '<p class="boundary">' + (s.pagesComplete ? 'No negative or neutral entries among the readable ratings in this scan.' : 'No negative or neutral entries found so far.') + '</p>';
   }
   function controls() {
     for (const id of ['readBoth','readAmazon','readFeedback']) $(id).disabled = busy || !state.source;
@@ -158,7 +168,7 @@ globalThis.GLDN_OFFER_START = async () => {
       const product = await waitPage(id,'amazon',{asin,primeMember:true});
       state.manualCost = null; state.amazon = product; $('cost').value = product.price;
       $('amazonStatus').textContent = (state.source.asin ? 'Listing SKU match: ' : 'Operator-supplied ASIN (listing match unverified): ') + asin + ' | $' + product.price + ' | ' + (product.priceBasis || 'One-time purchase price') + ' | ' + new Date(product.capturedAt).toLocaleTimeString() + (product.priceWarning ? ' | ' + product.priceWarning : '');
-      $('amazonTitle').textContent = product.title; $('delivery').textContent = [product.availability,product.delivery].filter(Boolean).join(' | ');
+      $('amazonTitle').textContent = product.title; $('delivery').textContent = product.availability;
       $('amazonLink').href = 'https://www.amazon.com/dp/' + asin; $('amazonLink').hidden = false;
       calculation(); await save();
     } catch(e) { $('amazonStatus').textContent = e.message + (manual ? ' | Using your manual price $' + manual.value : ''); calculation(); await save(); throw e; }
@@ -202,7 +212,7 @@ globalThis.GLDN_OFFER_START = async () => {
       await verifySource();
       if (which !== 'feedback') { try { await readAmazon(); } catch(e) { failures.push(e.message); } }
       if (which !== 'amazon' && running) { try { await scanFeedback(); } catch(e) { failures.push(e.message); } }
-      notice(failures.length ? failures.join(' | ') : 'Read complete. Review the fee category and cost assumptions.',failures.length > 0);
+      notice(failures.length ? failures.join(' | ') : 'Read complete.',failures.length > 0);
     } catch(e) { notice(e.message,true); }
     finally { running = false; busy = false; controls(); }
   }
@@ -218,7 +228,6 @@ globalThis.GLDN_OFFER_START = async () => {
     calculation(); save().catch(() => {});
   });
   $('topRatedPlus').addEventListener('change',() => { calculation(); save().catch(() => {}); });
-  $('plan').addEventListener('change',() => { $('feeSource').href = ['', 'None','Starter'].includes($('plan').value) ? C.SOURCES.selling : C.SOURCES.store; });
   $('readBoth').addEventListener('click',() => run('both'));
   $('readAmazon').addEventListener('click',() => run('amazon'));
   $('readFeedback').addEventListener('click',() => run('feedback'));
@@ -256,7 +265,7 @@ globalThis.GLDN_OFFER_START = async () => {
       $('match').value = saved.source.asin || saved.source.sku || '';
       if (state.amazon) {
         $('amazonStatus').textContent = 'Saved price $' + state.amazon.price + ' | ' + (state.amazon.priceBasis || 'One-time purchase price') + ' | Checked ' + new Date(state.amazon.capturedAt).toLocaleString() + (state.amazon.priceWarning ? ' | ' + state.amazon.priceWarning : '');
-        $('amazonTitle').textContent = state.amazon.title; $('delivery').textContent = [state.amazon.availability,state.amazon.delivery].filter(Boolean).join(' | ');
+        $('amazonTitle').textContent = state.amazon.title; $('delivery').textContent = state.amazon.availability;
         $('amazonLink').href = 'https://www.amazon.com/dp/' + state.amazon.asin; $('amazonLink').hidden = false;
       }
       feedbackRender(); calculation(); notice('Saved review restored. Refresh readers for current prices.');

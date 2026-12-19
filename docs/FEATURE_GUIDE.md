@@ -1,6 +1,6 @@
 # GLDN Ops Feature Guide
 
-Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.65. Do not edit the generated Markdown or extension HTML directly.
+Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.66. Do not edit the generated Markdown or extension HTML directly.
 
 GLDN Ops assists marketplace workflows. It does not replace eBay, Amazon, Poshmark, Walmart, EcomSniper, or the shared Tasks sheet.
 
@@ -122,7 +122,7 @@ Core/background tests cover exact IDs, note labels, SKU decoding, cached links, 
 
 1. Open eBay Orders. The Orders left to place section appears automatically under the heading with the installed extension version.
 2. Wait for First 5 pages read or a verified earlier end. GLDN starts at page one and reads up to five pages under current filters in inactive helper tabs, without moving the visible page.
-3. Opening a background Orders reader shows the original counter's results. Use Return to Orders counter to reach the original tab; no second scan is launched.
+3. Opening a background Orders reader shows the original counter's results. Use Return to Orders counter to reach the original tab; no second scan is launched for the same filters. If the filters no longer match, selecting that reader starts a fresh count for its own filters.
 4. Read each weekday/date group. An order with any saved note is excluded from orders left, and canceled/cancelled orders are ignored. Several items in one order count once.
 5. Expand Add Tracking or Check for separate keyword counts and date/order links. Keyword results include noted orders but exclude cancellations, hidden text and unsaved drafts. Opening a review link makes no order changes.
 6. Notes, dates or status hidden by the list are checked on the exact native order details. No note is created or edited.
@@ -175,8 +175,8 @@ Core/background tests cover first-five-page completion without a sixth-page read
 1. Open a pending native Offer Received page; Offer insights appears inline. GLDN icon > Daily > Offer Review returns to this section; Separate view is optional.
 2. GLDN opens read-only background tabs in the same Chrome profile to resolve the listing SKU, read its exact Amazon item, and scan the buyer's Left for others feedback. Moving source or reader windows does not change saved ownership.
 3. If SKU matching is unavailable, enter the exact SKU, ASIN, or Amazon item link and choose Read Amazon. An operator-supplied match is not independently verified against the listing. If no verifiable purchase price is available, enter Amazon one-time price manually.
-4. Wait for Complete or All pages read. A header-total mismatch is shown explicitly, with percentages based on readable ratings. Partial means coverage is unfinished; Scan all feedback pages restarts from the beginning.
-5. A preliminary estimate uses Premium Store and most-category defaults plus the exact-ASIN Prime buying-option price when available, per the configured membership assumption. Review the price basis and any Join Prime warning. Select actual Store/category and advertising rate to refine it. Expand Fee and cost settings for tax, shipping and other costs; missing values remain disclosed.
+4. Wait for Complete or All pages read. Blank or unreadable ratings are reported separately and do not stop pagination. Percentages use only readable ratings. A difference between eBay's header and the displayed rows is shown separately. Partial means coverage is unfinished; Scan all feedback pages restarts from the beginning.
+5. A preliminary estimate uses Premium Store and most-category defaults plus the exact-ASIN Prime buying-option price when available, per the configured membership assumption. Review the price basis and any Join Prime warning. Select actual Store/category and advertising rate to refine it. Expand Fee and cost settings for tax, shipping, other costs and fee assumptions. In Separate view, open Fee assumptions.
 6. Adjust Your counteroffer to compare estimated profit and margin. Copy amount and use eBay's unchanged native controls to submit manually.
 
 ### Approval Stop
@@ -185,7 +185,7 @@ GLDN never accepts, declines, counters, blocks a buyer, purchases an item, or ch
 
 ### Expected Output
 
-An inline offer-specific review with timestamped Amazon evidence, expandable fee settings, estimated profit, and positive/neutral/negative counts and percentages plus comments. All-page coverage and header-total reconciliation are labeled separately.
+An inline offer-specific review with timestamped Amazon price and stock without delivery promotions, expandable fee settings, estimated profit, and positive/neutral/negative counts and percentages plus comments. All-page coverage and header-total reconciliation are labeled separately.
 
 ### Failure Recovery
 

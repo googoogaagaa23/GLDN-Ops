@@ -1,4 +1,9 @@
-GLDN Ops v3.12.64
+GLDN Ops v3.12.66
+
+v3.12.66 Feedback, offer details and Orders filters:
+- Blank and unrecognized rating icons no longer stop a feedback scan. Only verified ratings count toward percentages.
+- Expand Fee and cost settings for the assumptions behind a profit estimate. Amazon delivery promotions are omitted.
+- A retained Orders reader with different filters starts a fresh count when selected instead of showing the old results.
 
 v3.12.65 Update & Reload timeout recovery:
 - Update & Reload opens a separate progress tab immediately; closing the popup no longer loses the update status.

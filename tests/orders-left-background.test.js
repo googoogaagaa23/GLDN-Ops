@@ -187,10 +187,28 @@ test('a closed source releases an orphaned reader instead of hiding its panel fo
   assert.equal(h.store['gldnOrdersLeftWorker:3'],undefined);assert.equal(h.store['gldnOrdersLeftView:3'],undefined);
 });
 
-test('reader mirrors reject forged ownership, changed filters and incognito crossings',async()=>{
-  for(const change of [h=>{h.store['gldnOrdersLeftWorker:3'].run='wrong';},h=>{h.tabs.get(2).url+='&period=30_DAYS';},h=>{h.tabs.get(3).incognito=true;}]){
-    const h=readerFixture();change(h);assert.equal((await h.send('eligible',h.readerSender)).ok,false);assert.equal((await h.send('reader-return',h.readerSender)).ok,false);
+test('reader mirrors reject forged ownership and incognito crossings even after filters change',async()=>{
+  for(const change of [h=>{h.store['gldnOrdersLeftWorker:3'].run='wrong';},h=>{h.tabs.get(3).incognito=true;}]){
+    const h=readerFixture();change(h);h.tabs.get(3).active=true;h.tabs.get(3).url+='&period=30_DAYS';
+    assert.equal((await h.send('eligible',h.readerSender)).ok,false);assert.equal((await h.send('reader-return',h.readerSender)).ok,false);
     assert.equal(h.calls.filter(call=>call[0]==='update'||call[0]==='create').length,0);
+  }
+});
+
+test('changed Orders filters retire stale mirrors without exposing results or creating hidden scans',async()=>{
+  for(const active of [true,false])for(const change of ['owner','reader','expired']){
+    const h=readerFixture({active}),tab=h.readerSender.tab;
+    if(change==='expired')delete h.store['gldnOrdersLeft:2'];
+    else h.tabs.get(change==='owner'?2:3).url='https://www.ebay.com/sh/ord/?filter=status:AWAITING_SHIPMENT';
+    const hidden=await h.send('eligible',h.readerSender);
+    assert.equal(hidden.result.detached,true);assert.equal(hidden.result.state,undefined);
+    assert.equal((await h.send('reader-return',h.readerSender)).ok,false);
+    assert.equal((await h.send('start',h.readerSender)).ok,false);
+    tab.active=true;
+    const fresh=await h.send('eligible',h.readerSender);
+    assert.equal(fresh.result.eligible,true);assert.equal(fresh.result.reader,false);
+    assert.equal(h.store['gldnOrdersLeftView:3'],undefined);assert.equal(h.store['gldnOrdersLeftWorker:3'],undefined);
+    assert.equal((await h.send('status',h.readerSender)).result,null);assert.equal(h.calls.length,0);
   }
 });
 

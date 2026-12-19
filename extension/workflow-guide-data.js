@@ -1,5 +1,5 @@
 globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
-  "version": "3.12.65",
+  "version": "3.12.66",
   "updated": "2026-12-10",
   "safetyRule": "Final marketplace actions require explicit action-time approval. GLDN Ops must stop before eBay Continue, eBay Save, final listing Submit, purchase, or any equivalent irreversible action unless the operator approves that exact action.",
   "statusDefinitions": {
@@ -58,7 +58,7 @@ globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
       "steps": [
         "Open eBay Orders. The Orders left to place section appears automatically under the heading with the installed extension version.",
         "Wait for First 5 pages read or a verified earlier end. GLDN starts at page one and reads up to five pages under current filters in inactive helper tabs, without moving the visible page.",
-        "Opening a background Orders reader shows the original counter's results. Use Return to Orders counter to reach the original tab; no second scan is launched.",
+        "Opening a background Orders reader shows the original counter's results. Use Return to Orders counter to reach the original tab; no second scan is launched for the same filters. If the filters no longer match, selecting that reader starts a fresh count for its own filters.",
         "Read each weekday/date group. An order with any saved note is excluded from orders left, and canceled/cancelled orders are ignored. Several items in one order count once.",
         "Expand Add Tracking or Check for separate keyword counts and date/order links. Keyword results include noted orders but exclude cancellations, hidden text and unsaved drafts. Opening a review link makes no order changes.",
         "Notes, dates or status hidden by the list are checked on the exact native order details. No note is created or edited.",
@@ -96,12 +96,12 @@ globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
         "Open a pending native Offer Received page; Offer insights appears inline. GLDN icon > Daily > Offer Review returns to this section; Separate view is optional.",
         "GLDN opens read-only background tabs in the same Chrome profile to resolve the listing SKU, read its exact Amazon item, and scan the buyer's Left for others feedback. Moving source or reader windows does not change saved ownership.",
         "If SKU matching is unavailable, enter the exact SKU, ASIN, or Amazon item link and choose Read Amazon. An operator-supplied match is not independently verified against the listing. If no verifiable purchase price is available, enter Amazon one-time price manually.",
-        "Wait for Complete or All pages read. A header-total mismatch is shown explicitly, with percentages based on readable ratings. Partial means coverage is unfinished; Scan all feedback pages restarts from the beginning.",
-        "A preliminary estimate uses Premium Store and most-category defaults plus the exact-ASIN Prime buying-option price when available, per the configured membership assumption. Review the price basis and any Join Prime warning. Select actual Store/category and advertising rate to refine it. Expand Fee and cost settings for tax, shipping and other costs; missing values remain disclosed.",
+        "Wait for Complete or All pages read. Blank or unreadable ratings are reported separately and do not stop pagination. Percentages use only readable ratings. A difference between eBay's header and the displayed rows is shown separately. Partial means coverage is unfinished; Scan all feedback pages restarts from the beginning.",
+        "A preliminary estimate uses Premium Store and most-category defaults plus the exact-ASIN Prime buying-option price when available, per the configured membership assumption. Review the price basis and any Join Prime warning. Select actual Store/category and advertising rate to refine it. Expand Fee and cost settings for tax, shipping, other costs and fee assumptions. In Separate view, open Fee assumptions.",
         "Adjust Your counteroffer to compare estimated profit and margin. Copy amount and use eBay's unchanged native controls to submit manually."
       ],
       "approvalStop": "GLDN never accepts, declines, counters, blocks a buyer, purchases an item, or changes a listing. Final marketplace submission is manual.",
-      "output": "An inline offer-specific review with timestamped Amazon evidence, expandable fee settings, estimated profit, and positive/neutral/negative counts and percentages plus comments. All-page coverage and header-total reconciliation are labeled separately.",
+      "output": "An inline offer-specific review with timestamped Amazon price and stock without delivery promotions, expandable fee settings, estimated profit, and positive/neutral/negative counts and percentages plus comments. All-page coverage and header-total reconciliation are labeled separately.",
       "recovery": [
         "Sign-in or verification requires operator action in the relevant reader tab.",
         "Saved source/token/reader IDs define ownership, not transient opener or window metadata. Wrong tokens, unrelated tabs and normal/incognito crossings remain rejected.",

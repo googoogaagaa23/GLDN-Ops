@@ -39,7 +39,7 @@
     if((await chrome.storage.session.get(marker(tab.id)))[marker(tab.id)]||(await chrome.storage.session.get(viewKey(tab.id)))[viewKey(tab.id)])throw Error('A background reader cannot start another count.');
     return tab;
   }
-  async function readerView(sender){
+  async function readerView(sender,allowDetach=false){
     const tab=await senderTab(sender),active=(await chrome.storage.session.get(marker(tab.id)))[marker(tab.id)],saved=(await chrome.storage.session.get(viewKey(tab.id)))[viewKey(tab.id)],proof=saved||active;
     if(!proof)return null;
     if(!Number.isInteger(proof.owner)||proof.owner===tab.id||proof.kind!=='index')throw Error('The saved order-reader identity is invalid.');
@@ -48,9 +48,21 @@
       await chrome.storage.session.remove([marker(tab.id),viewKey(tab.id)]);return null;
     }
     const state=tasks.get(owner.id)||(await chrome.storage.session.get(key(owner.id)))[key(owner.id)];
-    if(!state||C.scope(owner.url)!==state.scope||C.scope(tab.url)!==state.scope||saved&&saved.scope!==state.scope)throw Error('The background Orders view no longer matches its original Orders tab.');
-    if(Boolean(tab.incognito)!==Boolean(owner.incognito)||Boolean(tab.incognito)!==Boolean(state.incognito))throw Error('The order reader changed browser profiles.');
-    if(active&&(active.owner!==owner.id||active.run!==state.run||active.kind!=='index'||state.index!==tab.id))throw Error('The saved order-reader identity no longer matches this count.');
+    if(Boolean(tab.incognito)!==Boolean(owner.incognito)||state&&Boolean(tab.incognito)!==Boolean(state.incognito))throw Error('The order reader changed browser profiles.');
+    if(active&&(active.owner!==owner.id||active.kind!=='index'||state&&(active.run!==state.run||state.index!==tab.id)))throw Error('The saved order-reader identity no longer matches this count.');
+    if(!state||C.scope(owner.url)!==state.scope||C.scope(tab.url)!==state.scope||saved&&saved.scope!==state.scope){
+      // A retained reader can become a normal Orders tab after the operator changes filters.
+      // Never launch another scan from a hidden worker or carry over the previous results.
+      if(!allowDetach)throw Error('The original Orders filters changed.');
+      if(!tab.active)return {detached:true};
+      if(active&&state&&tasks.get(owner.id)===state){
+        state.index=null;state.busy=false;state.complete=false;
+        state.message='Partial read';state.error='The reader filters changed. Recount to refresh these orders.';
+        await save(state);
+      }
+      await chrome.storage.session.remove([marker(tab.id),viewKey(tab.id),key(tab.id)]);
+      return null;
+    }
     if(!saved)await chrome.storage.session.set({[viewKey(tab.id)]:{owner:owner.id,kind:'index',scope:state.scope}});
     if(state.busy&&!tasks.has(owner.id)){state.busy=false;state.complete=false;state.message='Partial read';state.error='The background reader restarted. Return to Orders and Recount to finish.';await save(state);}
     return {owner,state};
@@ -73,7 +85,7 @@
   }
   async function cleanup(state){
     for(const id of [state.index,state.detail].filter(Number.isInteger)){
-      try{const tab=await owned(state,id);if(!tab.active)await chrome.tabs.remove(id);}catch{}
+      try{const tab=await owned(state,id);if(!tab.active&&(id!==state.index||C.scope(tab.url)===state.scope))await chrome.tabs.remove(id);}catch{}
       await chrome.storage.session.remove(marker(id));
     }
     state.index=null;state.detail=null;
@@ -202,7 +214,8 @@
     (async()=>{
       if(message.op==='eligible'){
         if(sender.id!==chrome.runtime.id||(sender.frameId||0)!==0||!C.ordersUrl(sender.tab?.url))return {eligible:false};
-        const reader=await readerView(sender);
+        const reader=await readerView(sender,true);
+        if(reader?.detached)return {eligible:false,reader:true,detached:true};
         return reader?{eligible:false,reader:true,state:view(reader.state)}:{eligible:true,reader:false};
       }
       if(message.op==='reader-return'){

@@ -106,6 +106,25 @@ test('zero feedback has no fabricated percentage and is complete only with nativ
   const s = C.addFeedback(initial(),{user:'buyer',left:true,total:0,start:0,end:0,rows:[],next:false});
   assert.equal(s.complete,true); assert.equal(C.feedbackSummary(s).percentages.negative,null);
 });
+test('blank placeholders on settled pages preserve pagination, IDs and later neutral feedback',()=>{
+  let state=initial(),id=0;
+  for(const [index,count] of [181,198,197,199,89].entries()){
+    const rows=Array.from({length:count},(_,i)=>row(String(++id),i<[0,1,3,0,2][index]?'blank':index===3&&i===1?'neutral':'positive'));
+    state=C.addFeedback(state,{user:'buyer',left:true,total:887,start:index*200+1,end:Math.min((index+1)*200,887),rows,settled:true,next:index<4});
+  }
+  const s=C.feedbackSummary(state);
+  assert.equal(state.pages,5);assert.equal(s.pagesComplete,true);assert.equal(s.complete,false);
+  assert.equal(s.total,858);assert.equal(s.positive,857);assert.equal(s.neutral,1);assert.equal(s.negative,0);
+  assert.equal(s.blank,6);assert.equal(s.unreadable,0);assert.equal(s.difference,23);
+  assert.equal(s.percentages.neutral,1/858*100);
+});
+test('blank and conflicting icons never count as sentiment or hide duplicate IDs',()=>{
+  const page={user:'buyer',left:true,total:2,start:1,end:2,rows:[row('1','blank'),row('2','unreadable')],next:false};
+  assert.throws(()=>C.addFeedback(initial(),page),/settled/);
+  const s=C.feedbackSummary(C.addFeedback(initial(),{...page,settled:true}));
+  assert.equal(s.total,0);assert.equal(s.complete,false);assert.equal(s.percentages.positive,null);assert.equal(s.unreadable,1);
+  assert.throws(()=>C.addFeedback(initial(),{...page,settled:true,rows:[row('1','blank'),row('1')]}),/Duplicate/);
+});
 test('settled native ranges can differ from readable row counts without stopping pagination',() => {
   const first=Array.from({length:189},(_,i)=>row(String(i+1)));
   const last=Array.from({length:38},(_,i)=>row(String(i+190),i===12?'negative':'positive'));

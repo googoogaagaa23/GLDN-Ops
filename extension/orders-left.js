@@ -71,6 +71,10 @@
         host?.remove();scope=current;lastSignal='';haveState=false;if(!mount())return;
       }
       const context=await call('eligible');
+      if(context?.detached){
+        host.style.display='none';haveState=false;busy=false;complete=false;lastSignal='';return;
+      }
+      host.style.display='block';
       role(context?.reader===true);
       if(readerMode){render(context.state);return;}
       if(!context?.eligible)throw Error('The Orders counter is waiting for its browser connection.');

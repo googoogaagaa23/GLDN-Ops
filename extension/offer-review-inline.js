@@ -29,8 +29,10 @@
     const basics = document.createElement('div'); basics.className = 'inline-basics';
     for (const id of ['cost','plan','category','adRate']) basics.append($(id).closest('label'));
     root.querySelector('.result').before(basics);
-    const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = 'Fee and cost settings';
-    details.append(summary,root.querySelector('.fields'),root.querySelector('.breakdown'),root.querySelector('.sources'));
+    const details = $('feeNotes');
+    details.querySelector('summary').textContent = 'Fee and cost settings';
+    $('assumptions').before(root.querySelector('.fields'),root.querySelector('.breakdown'));
+    details.append(root.querySelector('.sources'));
     root.querySelector('.result').after(details);
     const comments = document.createElement('details'), commentTitle = document.createElement('summary'); commentTitle.textContent = 'Negative and neutral comments';
     comments.append(commentTitle,$('comments'));

@@ -1,5 +1,11 @@
 # GLDN Ops Changelog
 
+## v3.12.66 - 2026-12-10
+
+- Continue feedback pagination past eBay's blank placeholder rows and unrecognized icons. Show skipped entries separately and calculate percentages only from verified ratings.
+- Move fee assumptions into the collapsed offer settings, keep input errors visible, and remove Amazon delivery promotions.
+- Release stale Orders reader views on filter changes when selected. Keep background readers from launching recursive counts and reject unrelated runs or profiles.
+
 ## v3.12.65 - 2026-12-10
 
 - Update & Reload opens a persistent progress tab immediately instead of holding the popup's thirty-second request open.

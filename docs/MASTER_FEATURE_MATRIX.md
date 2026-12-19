@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
 Last updated: 2026-12-10
-Current local manifest: 3.12.65
+Current local manifest: 3.12.66
+
+v3.12.66 (E-16/E-17, PARTIAL): eBay's live Left for others view showed blank rating containers with placeholder comments. The five-page regression models the uneven ranges, placeholder rows and a late neutral; only rated rows enter percentages. Isolated browser checks cover collapsed fee notes, omitted delivery promotions and retained Orders tabs switching to a different filter. No signed-in end-to-end extension result or formal proof video is claimed.
 
 v3.12.65 repairs Update & Reload's thirty-second popup timeout. A persistent progress tab starts/polls helper v1.3.0 background jobs without blocking the loopback listener. Duplicate clicks reuse jobs, service-worker restarts recover pending status, and a confirmed installed version is required before reload. The result screen reopens once after a real Chrome runtime reload and confirms its loaded manifest. Release requests bypass stale caches, retry transient failures once, decode UTF-8 bytes and suppress Windows PowerShell progress rendering. Full Setup uses the current downloads bundle, not the obsolete dist URL. Checksum, no-downgrade, snapshots, profile identity and saved configuration remain. Unit, slow-feed helper and desktop/mobile real-reload checks are isolated fixture evidence only. The affected-computer installed-button test remains PARTIAL.
 

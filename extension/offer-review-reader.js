@@ -123,8 +123,31 @@
       if (legacy.length === 1) price = legacy[0];
     }
     if (!title || price === null) throw new Error('One current Amazon product price could not be read. Enter the one-time purchase price.');
-    return {asin:args.asin,title,price:(price / 100).toFixed(2),priceBasis,priceWarning,primeAssumed,url:location.href,capturedAt:Date.now(),
-      delivery:label(document.querySelector('#deliveryBlockMessage, #mir-layout-DELIVERY_BLOCK')), availability:label(document.querySelector('#availability'))};
+    const availability = label(document.querySelector('#availability')).match(/^(?:in stock|only \d+ left in stock|currently unavailable|temporarily out of stock|out of stock)\b/i)?.[0] || '';
+    return {asin:args.asin,title,price:(price / 100).toFixed(2),priceBasis,priceWarning,primeAssumed,url:location.href,capturedAt:Date.now(),availability};
+  }
+  function feedbackRating(row) {
+    // Seller badges, replies and comment text are not the buyer's rating.
+    const cell = row.querySelector('td');
+    const area = cell.querySelector('.card__rating') || cell;
+    const ratings = new Set();
+    for (const icon of area.querySelectorAll('[data-test-type],[aria-label],[alt],svg,svg use')) {
+      if (icon.closest('.card__comment,.card__reply,[hidden]')) continue;
+      const signals = [
+        icon.getAttribute('data-test-type'),
+        icon.getAttribute('aria-label'),
+        icon.getAttribute('alt'),
+        icon.getAttribute('class')?.match(/\bicon--feedback-(positive|neutral|negative)\b/i)?.[1],
+        (icon.getAttribute('href') || icon.getAttribute('xlink:href'))?.match(/#icon-feedback-(positive|neutral|negative)$/i)?.[1]
+      ];
+      for (const signal of signals) {
+        const match = C.text(signal).match(/^(positive|neutral|negative)(?: feedback)?(?: rating)?$/i);
+        if (match) ratings.add(match[1].toLowerCase());
+      }
+    }
+    if (ratings.size === 1) return [...ratings][0];
+    if (!ratings.size && label(cell.querySelector('.card__comment') || cell) === '--') return 'blank';
+    return 'unreadable';
   }
   function feedback(args, action) {
     if (C.feedbackUser(location.href) !== args.user) throw new Error('Feedback belongs to a different buyer.');
@@ -148,8 +171,7 @@
     if (!total || !table) throw new Error('The feedback table is still loading or unrecognized.');
     const rows = [...table.querySelectorAll('tbody tr')].filter(visible).filter(row => row.querySelector('td:nth-child(3)'));
     const entries = rows.map(row => {
-      const icon = row.querySelector('[data-test-type], [aria-label$="feedback rating"]');
-      const rating = icon?.getAttribute('data-test-type') || icon?.getAttribute('aria-label')?.split(' ')[0]?.toLowerCase() || '';
+      const rating = feedbackRating(row);
       return {id:row.getAttribute('data-feedback-id') || '',rating,comment:label(row.querySelector('.card__comment') || row.querySelector('td')),
         seller:label(row.querySelector('.card__from') || row.querySelector('td:nth-child(2)')),when:label(row.querySelector('td:nth-child(3)'))};
     });

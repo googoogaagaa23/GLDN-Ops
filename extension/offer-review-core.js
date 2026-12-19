@@ -117,7 +117,8 @@
     if (page.start !== through + 1 && page.total !== 0) throw new Error('Feedback pages are repeated, skipped, or out of order.');
     if (page.rows.length !== (page.total === 0 ? 0 : page.end - page.start + 1) && page.settled !== true) throw new Error('Some feedback rows could not be read.');
     if (!page.rows.length && page.total > 0) throw new Error('No readable ratings were found on this non-empty feedback page.');
-    if (page.rows.some(r => !['positive','neutral','negative'].includes(r.rating))) throw new Error('A feedback rating is unknown.');
+    const allowed = page.settled ? ['positive','neutral','negative','blank','unreadable'] : ['positive','neutral','negative'];
+    if (page.rows.some(r => !allowed.includes(r.rating))) throw new Error('The feedback ratings have not settled.');
     const ids = new Set(state.rows.map(r => r.id).filter(Boolean));
     const pageIds = page.rows.map(r => r.id).filter(Boolean);
     if (pageIds.length !== page.rows.length) throw new Error('A native feedback ID is missing.');
@@ -125,14 +126,19 @@
     if (page.rows.some(r => r.id && ids.has(r.id))) throw new Error('Repeated feedback IDs; restart the scan.');
     const rows = [...state.rows, ...page.rows];
     const pagesComplete = page.end === page.total && !page.next;
-    const complete = pagesComplete && rows.length === page.total;
+    const complete = pagesComplete && rows.length === page.total && !rows.some(r => r.rating === 'blank' || r.rating === 'unreadable');
     return {...state, rows, total:page.total, through:page.end, pages:state.pages + 1, pagesComplete, complete};
   }
   function feedbackSummary(state) {
     const counts = {positive:0,neutral:0,negative:0};
-    for (const r of state.rows) counts[r.rating]++;
-    const total = state.rows.length;
-    return {...counts, total, reported:state.total, difference:state.total === null ? null : state.total - total,
+    let blank = 0, unreadable = 0;
+    for (const r of state.rows) {
+      if (Object.hasOwn(counts,r.rating)) counts[r.rating]++;
+      else if (r.rating === 'blank') blank++;
+      else unreadable++;
+    }
+    const total = counts.positive + counts.neutral + counts.negative;
+    return {...counts, total, blank, unreadable, reported:state.total, difference:state.total === null ? null : state.total - state.rows.length,
       pagesComplete:state.pagesComplete === true || state.complete === true,
       percentages:Object.fromEntries(Object.entries(counts).map(([k,v]) => [k,total ? v / total * 100 : null])), complete:state.complete === true};
   }

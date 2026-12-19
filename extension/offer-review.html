@@ -24,7 +24,8 @@
 <label class="check"><input id="topRatedPlus" type="checkbox">Confirmed Top Rated Plus listing</label>
 <label class="custom" hidden>Confirmed custom fee (%)<input id="customRate" type="number" min="0" max="100" step="0.01"></label>
 <label class="custom" hidden>Custom per-order fee ($)<input id="customOrderFee" type="number" min="0" step="0.01" value="0.40"></label></div>
-<table class="breakdown"><tbody id="breakdown"></tbody></table><p id="assumptions" class="warning"></p>
+<table class="breakdown"><tbody id="breakdown"></tbody></table>
+<details id="feeNotes"><summary>Fee assumptions</summary><ul id="assumptions" class="warning"></ul></details>
 <button id="copy">Copy counteroffer amount</button><p class="boundary">Estimate only. Marketplace submission remains manual.</p>
 <p class="sources"><a id="feeSource" target="_blank" rel="noreferrer">Official eBay fees</a> / <a id="adSource" target="_blank" rel="noreferrer">Advertising fees</a> / <span id="checked"></span></p>
 </section><section><h2>Amazon match</h2><div class="match-tools"><label>Exact SKU, ASIN, or Amazon item URL<input id="match" autocomplete="off"></label><button id="readAmazon">Read Amazon</button></div>
