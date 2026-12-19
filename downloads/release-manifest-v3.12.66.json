@@ -1,0 +1,48 @@
+{
+    "schemaVersion":  1,
+    "version":  "3.12.66",
+    "generatedAt":  "2026-12-19T21:43:23.0558492Z",
+    "files":  [
+                  {
+                      "path":  "downloads/GLDN-Ops-extension-v3.12.66.zip",
+                      "sha256":  "2E7E37D54153394D95B337A013497A7885DEFFCA2B424B0FA5090D789EE8AA36"
+                  },
+                  {
+                      "path":  "downloads/GLDN-Ops-local-v3.12.66.zip",
+                      "sha256":  "5F8EBEE851B4D343AB066D9E95022EE906C8207E026E36C2C6A67C3ABA1DC751"
+                  },
+                  {
+                      "path":  "downloads/GLDN-Ops-latest.zip",
+                      "sha256":  "5F8EBEE851B4D343AB066D9E95022EE906C8207E026E36C2C6A67C3ABA1DC751"
+                  },
+                  {
+                      "path":  "downloads/GLDN-Ops-Setup.exe",
+                      "sha256":  "BD1ADA294EA5BE8C7ABDABC5CF97024B49800D28CEB264731E61480074F8764A"
+                  },
+                  {
+                      "path":  "downloads/GLDN-Product-Hunter-v0.3.4.zip",
+                      "sha256":  "3223E1EF9C2716538615B17AB5C9E5F845577D23C34CD6FE1040D3BC7DBBB05D"
+                  },
+                  {
+                      "path":  "downloads/GLDN-Product-Hunter-v0.3.4.sha256.txt",
+                      "sha256":  "9755B18935D94798AAD75C754CE061A51F3E2DD05467BAB99796FFFBD39A0C21"
+                  },
+                  {
+                      "path":  "bootstrap-install.ps1",
+                      "sha256":  "EA0CE3A0509EB0F7F19190309B2FB1023029B33F8D0A3DFBEF7417F1B71EC228"
+                  },
+                  {
+                      "path":  "install-latest.ps1",
+                      "sha256":  "F46BC7D7D25B0511B8BDE32A644CB90F2FDAEFD3C24017A1DFEEF6CF05797555"
+                  },
+                  {
+                      "path":  "releases/v3.12.66.md",
+                      "sha256":  "87D8EF222B0E67EE2B2DEA0F65CC3A70CC9070FF3361F0573B7A2996DEFE6BC3"
+                  },
+                  {
+                      "path":  "releases/GLDN-Product-Hunter-v0.3.4.md",
+                      "sha256":  "DA38BF0AC8344915416B06D0C04B6ED58C9A8F4B94E4625C76549E6DBD3F3331"
+                  }
+              ],
+    "publishLast":  "downloads/latest.json"
+}
