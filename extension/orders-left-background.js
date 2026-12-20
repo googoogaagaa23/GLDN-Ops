@@ -123,7 +123,7 @@
           throw Error('The order reader navigated away from the selected orders or order details.');
         }
         // A rendered native table is usable while unrelated page resources load.
-        const page=await read(id,action,args);
+        const page=await read(id,action,action==='detail'&&tab.active?{...args,revealNote:false}:args);
         if(action==='read'&&page.scope&&page.scope!==state.scope)throw Error('The reader order filters changed.');
         if(state.account&&page.account&&state.account!==page.account)throw Error('The signed-in eBay account changed.');
         if(predicate(page)){
@@ -137,6 +137,42 @@
       await pause(450);
     }
     throw Error(error+' Use Open reader to inspect eBay, then Recount to retry.');
+  }
+  async function readOrder(state,row,retry=false){
+    if(row.canceled===true)return;
+    const checkRefund=row.refunded==null&&row.keywords?.includes('Add Tracking');
+    const needNote=row.note==='unknown'||!row.refunded&&(row.canceled!==false||row.note==='none'&&!row.date);
+    if(!checkRefund&&!C.needsNoteText(row)&&!needNote)return;
+    try{
+      const parsed=C.orderUrl(row.url);if(!parsed||parsed.id!==row.id)throw Error('The order detail link could not be verified.');
+      const detailId=await worker(state,'detail',parsed.url);
+      let waiting=0;
+      const args={id:row.id,openMenu:row.note==='unknown'};
+      const detail=await settled(state,detailId,'detail',args,value=>{
+        if(value.id!==row.id)throw Error('The order detail reader changed to a different order.');
+        if(value.canceled===true)return true;
+        if(checkRefund&&value.refunded!==true&&value.canceled!==false)return false;
+        // Refund status and the Edit control can render several polls before My note.
+        const shown=row.refunded||value.refunded||row.keywords?.length;
+        const missing=shown&&!row.noteText&&!value.noteText&&
+          (row.note==='present'||value.note==='present'||row.note==='unknown'&&value.note!=='none');
+        if(missing){
+          // Only the inactive helper may reveal a lazy note below the order items.
+          if(++waiting===2)args.revealNote=true;
+          return waiting>=(retry?10:6);
+        }
+        return value.refunded===true||value.note!=='unknown'||!needNote&&value.canceled===false;
+      });
+      state.rows[row.id]={...row,refunded:row.refunded===true||detail.refunded===true,
+        canceled:detail.canceled??row.canceled,date:row.date||detail.date,
+        note:detail.note==='present'||row.note==='present'?'present':detail.note==='none'?'none':row.note,
+        noteText:detail.noteText||row.noteText,refundCheckFailed:false};
+    }catch(e){
+      if(!state.busy||/account changed|filters changed|sign-in|verification|different order|browser profiles|saved order-reader|navigated away/i.test(e.message))throw e;
+      if(checkRefund)row.refundCheckFailed=true;
+      state.readErrors=(state.readErrors||0)+1;
+    }
+    state.updatedAt=Date.now();await save(state);
   }
   async function pump(state){
     try{
@@ -161,33 +197,9 @@
       while(true){
         await check(state);
         C.append(state,page);state.message='Reading order notes';state.updatedAt=Date.now();await save(state);
-        for(const entry of page.rows){
-          const row=state.rows[entry.id];
-          if(row.canceled===true)continue;
-          const checkRefund=row.refunded==null&&row.keywords?.includes('Add Tracking');
-          const needText=(row.refunded||row.keywords?.length)&&row.note==='present'&&!row.noteText;
-          const needNote=row.note==='unknown'||!row.refunded&&(row.canceled!==false||row.note==='none'&&!row.date);
-          if(!checkRefund&&!needText&&!needNote)continue;
-          try{
-            const parsed=C.orderUrl(row.url);if(!parsed||parsed.id!==row.id)throw Error('The order detail link could not be verified.');
-            const progress=C.summary(Object.values(state.rows));
-            state.message=`Checking notes: ${progress.checked-progress.unknown} of ${progress.checked}`;
-            state.updatedAt=Date.now();await save(state);
-            const detailId=await worker(state,'detail',parsed.url);
-            const detail=await settled(state,detailId,'detail',{id:row.id,openMenu:row.note==='unknown'},
-              value=>value.refunded===true||value.canceled===true||
-                (!checkRefund||value.canceled===false)&&(value.note!=='unknown'||!needNote&&value.canceled===false));
-            if(detail.id!==row.id)throw Error('The order detail reader changed to a different order.');
-            state.rows[row.id]={...row,refunded:row.refunded===true||detail.refunded===true,
-              canceled:detail.canceled??row.canceled,date:row.date||detail.date,
-              note:detail.note==='present'||row.note==='present'?'present':detail.note==='none'?'none':row.note,
-              noteText:detail.noteText||row.noteText};
-          }catch(e){
-            if(!state.busy||/account changed|filters changed|sign-in|verification|different order/i.test(e.message))throw e;
-            if(checkRefund)row.refundCheckFailed=true;
-            state.readErrors=(state.readErrors||0)+1;
-          }
-          state.updatedAt=Date.now();await save(state);
+        for(const [i,entry] of page.rows.entries()){
+          state.message=`Checking notes on page ${state.pages}: ${i+1} of ${page.rows.length}`;
+          await readOrder(state,state.rows[entry.id]);
         }
         if(!page.terminal&&!page.hasNext&&state.pages<state.pageLimit){
           state.message='Loading native page navigation';state.updatedAt=Date.now();await save(state);
@@ -197,6 +209,12 @@
         }
         if(page.terminal||state.pages>=state.pageLimit){
           if(page.terminal&&page.range&&page.range.end!==page.range.total)throw Error('eBay ended pagination before its reported order range was finished.');
+          const pending=Object.values(state.rows).filter(C.needsNoteText);
+          for(const [i,row] of pending.entries()){
+            await check(state);
+            state.message=`Rechecking notes: ${i+1} of ${pending.length}`;await save(state);
+            await readOrder(state,row,true);
+          }
           const summary=C.summary(Object.values(state.rows));state.complete=summary.unknown===0&&summary.keywordUnknown===0;state.limited=!page.terminal;
           state.error=summary.unknown||summary.keywordUnknown?`${summary.unknown} orders need note/date verification; ${summary.keywordUnknown} need keyword/status verification.`:'';
           state.message=state.complete?(state.limited?'First 5 pages read':'All pages read (within 5-page scan)'):'Partial read';break;

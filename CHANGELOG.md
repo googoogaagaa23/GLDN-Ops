@@ -1,5 +1,11 @@
 # GLDN Ops Changelog
 
+## v3.12.68 - 2026-12-10
+
+- Wait for saved note text separately from refund status and Edit/View note controls. Recheck only unresolved note links once, including refunded orders.
+- Read split note rows, labeled values and delayed content without moving the visible Orders page. Preserve saved text across repeated order items.
+- Distinguish pending lookups, unreadable saved notes and confirmed absence. Keep confirmed full refunds out of Add Tracking and orders left.
+
 ## v3.12.67 - 2026-12-10
 
 - Show the saved eBay note next to each Add Tracking, Check and Refunded order link, with separate missing and unreadable states.

@@ -1,6 +1,6 @@
 (function(root,factory){const api=factory();root.GLDN_ORDERS_LEFT=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;})(globalThis,()=>{
   'use strict';
-  const PAGE_LIMIT=5,SCAN_VERSION=3,KEYWORDS=Object.freeze(['Add Tracking','Check']);
+  const PAGE_LIMIT=5,SCAN_VERSION=4,KEYWORDS=Object.freeze(['Add Tracking','Check']);
   const text=value=>String(value??'').replace(/\s+/g,' ').trim();
   const keywordMatches=value=>KEYWORDS.filter((keyword,index)=>(index===0?/\badd\s+tracking\b/i:/\bcheck\b/i).test(text(value)));
   function ordersUrl(value){
@@ -38,12 +38,17 @@
     const [y,m,d]=key.split('-').map(Number),weekday=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d,12)));
     return `${weekday}, ${m}/${d}${y===now.getFullYear()?'':'/'+y}`;
   }
+  function needsNoteText(row){
+    return row.canceled!==true&&Boolean(row.refunded||row.keywords?.length)&&
+      (row.note==='unknown'||row.note==='present'&&!text(row.noteText));
+  }
   function summary(rows,now=new Date()){
     const groups=new Map(),unique=new Map(),keywordRows=new Map(KEYWORDS.map(keyword=>[keyword,[]]));let canceled=0,noted=0,unknown=0,pending=0,keywordUnknown=0;
-    const refunded=[];
+    const refunded=[];let unreadableNotes=0;
     for(const row of rows||[])if(/^\d{2}-\d{5}-\d{5}$/.test(row.id||''))unique.set(row.id,row);
     for(const row of unique.values()){
       if(row.canceled===true){canceled++;continue;}
+      if(needsNoteText(row))unreadableNotes++;
       const full=row.refunded===true;
       if(full||row.canceled===false&&row.keywords?.length){
         const order={id:row.id,date:date(row.date,now),url:orderUrl(row.url)?.id===row.id?row.url:'',
@@ -63,7 +68,7 @@
     }
     if(refunded.length)keywordRows.set('Refunded',refunded);
     const keywords=[...keywordRows].map(([keyword,orders])=>({keyword,count:orders.length,orders:orders.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))}));
-    return {checked:unique.size,pending,canceled,noted,unknown,keywordUnknown,keywords,groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,count])=>({date,count,label:`${dateLabel(date,now)} ${count} ${count===1?'order':'orders'} left`}))};
+    return {checked:unique.size,pending,canceled,noted,unknown,unreadableNotes,keywordUnknown,keywords,groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,count])=>({date,count,label:`${dateLabel(date,now)} ${count} ${count===1?'order':'orders'} left`}))};
   }
   function append(state,page){
     if(!page||!Array.isArray(page.rows))throw Error('The eBay order rows could not be read.');
@@ -83,11 +88,12 @@
       if(!/^\d{2}-\d{5}-\d{5}$/.test(row.id||''))throw Error('An order number is missing.');
       const previous=state.rows[row.id];
       state.rows[row.id]={...row,refunded:previous?.refunded===true?true:row.refunded,
-        noteText:row.note==='present'?row.noteText||previous?.noteText:'',
+        note:previous?.note==='present'?'present':row.note,
+        noteText:row.noteText||previous?.noteText||'',
         ...(Array.isArray(row.keywords)?{keywords:[...new Set([...(previous?.keywords||[]),...row.keywords])]}:{})};
     }
     state.account ||= page.account;
     return state;
   }
-  return Object.freeze({PAGE_LIMIT,SCAN_VERSION,KEYWORDS,text,keywordMatches,ordersUrl,scope,orderUrl,date,dateLabel,summary,append});
+  return Object.freeze({PAGE_LIMIT,SCAN_VERSION,KEYWORDS,text,keywordMatches,ordersUrl,scope,orderUrl,date,dateLabel,needsNoteText,summary,append});
 });

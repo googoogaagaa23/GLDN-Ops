@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
 Last updated: 2026-12-10
-Current local manifest: 3.12.67
+Current local manifest: 3.12.68
+
+v3.12.68 (E-17, PARTIAL): Refund and note reads are independent. Wait for delayed saved text, preserve evidence across repeated items, reveal lazy content in the inactive reader and retry unresolved notes once. Automated cases cover delayed, continued, unreadable and absent notes. No signed-in verification of the reported orders or proof video is claimed.
 
 v3.12.67 (E-17, PARTIAL): Add Tracking, Check and Refunded show saved notes beside the matching order, distinguishing unavailable text from no saved note. Full refunds leave tracking and note-free placement; partial and pending refunds remain eligible. Isolated desktop/mobile Chromium checks cover scroll anchors, focus, exact-order note lookup, plain text, edits and refunds. Signed-in Profile 2 and video proof remain outstanding.
 

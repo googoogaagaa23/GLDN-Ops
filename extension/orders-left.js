@@ -36,7 +36,7 @@
       item.textContent=finished?'No matches':'No matches read yet';
       list.replaceChildren(item);displayedOrders.delete(list);return;
     }
-    const signature=JSON.stringify(orders);
+    const signature=JSON.stringify([busy,orders]);
     if(displayedOrders.get(list)===signature)return;
 
     // Older pages sort above the current results. Keep the first surviving visible order in place.
@@ -57,7 +57,8 @@
         item.replaceChildren(link,document.createElement('span'));item.dataset.date=order.date;item.dataset.url=order.url;
       }
       const note=item.lastElementChild;
-      const value=order.noteText||(order.note==='none'?'No note':'Note unavailable');
+      const value=order.noteText||(order.note==='none'?'No note':busy?'Checking note...':
+        order.note==='present'?'Saved note (text unreadable)':'Note unavailable');
       note.className=order.noteText?'saved-note':'saved-note empty';
       if(note.textContent!==value)note.textContent=value;
       if(item!==next)list.insertBefore(item,next);
@@ -85,6 +86,7 @@
     }
     for(const unused of boxes.values())unused.remove();
     const details=[readerMode?'Background reader; results from the original Orders tab':'',state.message,`${s.checked} orders checked across ${state.pages} ${state.pages===1?'page':'pages'}`,`${s.noted} with notes`,`${s.canceled} canceled`,s.unknown?`${s.unknown} awaiting verification`:'',s.keywordUnknown?`${s.keywordUnknown} keyword/status checks unresolved`:'','First 5 pages; current eBay filters',state.checkedAt?'Checked '+new Date(state.checkedAt).toLocaleTimeString():'',state.error].filter(Boolean);
+    if(!busy&&s.unreadableNotes)details.push(s.unreadableNotes===1?'1 note unreadable':s.unreadableNotes+' notes unreadable');
     const status=root.querySelector('.status');status.textContent=details.join(' | ');status.classList.toggle('error',!!state.error);
     root.getElementById('stop').hidden=readerMode||!busy;root.getElementById('refresh').disabled=busy;
     root.getElementById('show').hidden=readerMode||!(state.error||state.attention)||!state.hasReader;

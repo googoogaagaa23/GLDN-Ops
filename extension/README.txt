@@ -1,4 +1,9 @@
-GLDN Ops v3.12.67
+GLDN Ops v3.12.68
+
+v3.12.68 Saved notes on refunded orders:
+- A full refund no longer stops the note lookup. The reader waits for My note and retries missing text once after the page scan.
+- Checking note means the lookup is in progress. Saved note (text unreadable) means eBay indicates a note exists. No note is reserved for evidence of absence.
+- Review the linked order if text stays unreadable. The reader does not edit notes or issue refunds.
 
 v3.12.67 Orders left to place:
 - Expand Add Tracking, Check or Refunded to see the saved My note beside each order. No note means a confirmed absence; Note unavailable means the text could not be read.

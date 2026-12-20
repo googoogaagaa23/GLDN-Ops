@@ -15,10 +15,19 @@ function ordersHTML(value){
       ['Refund pending','Add Tracking','<button>Add note</button>'],
       ['Refunded','Add Tracking','<button>Add note</button>'],
       ['Shipped on Dec 2','Check','<div><b>My note</b> &lt;strong&gt;call first&lt;/strong&gt;<button>Delete</button></div>'],
-      ['Shipped on Dec 2','Check','<button aria-label="View note">View</button>']
+      ['Shipped on Dec 2','Check','<button aria-label="View note">View</button>'],
+      ['Refunded','Add Tracking','<button aria-label="Edit order note">Edit</button>'],
+      ['Refunded','Add Tracking',''],
+      ['Refunded','Add Tracking',''],
+      ['Refunded','Add Tracking','<button aria-label="Edit note">Edit</button>'],
+      ['Refunded','Add Tracking','<button aria-label="Edit note">Edit</button>']
     ];
-    const rows=samples.map(([status,keywords,note],i)=>'<tr><td'+(i===0?' class="order-status"':'')+'>'+status+'</td><td><a href="/sh/ord/details?orderid='+number(i+10)+'">'+number(i+10)+'</a> '+keywords+note+'</td><td>Dec 2, 2026</td></tr>').join('');
-    return '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main><h1>Manage all orders</h1><p>Results: 1-6 of 6</p><div style="overflow:auto"><table><thead><tr><th>Actions</th><th>Order</th><th>Date sold</th></tr></thead><tbody>'+rows+'</tbody></table></div></main>';
+    const rows=samples.map(([status,keywords,note],i)=>{
+      const id=number(i+10);
+      const extra=i<9?'':'<tr data-order-id="'+number(19)+'"><td colspan="3"><span>My note:</span> 0 - 0 - TEST <button>Edit</button></td></tr>';
+      return '<tr><td'+(i===0?' class="order-status"':'')+'>'+status+'</td><td><a href="/sh/ord/details?orderid='+id+'">'+id+'</a> '+keywords+note+'</td><td>Dec 2, 2026</td></tr>'+extra;
+    }).join('');
+    return '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main><h1>Manage all orders</h1><p>Results: 1-11 of 11</p><div style="overflow:auto"><table><thead><tr><th>Actions</th><th>Order</th><th>Date sold</th></tr></thead><tbody>'+rows+'</tbody></table></div></main>';
   }
   const scenario=new URL(value).searchParams.get('scenario')||'normal',data=scenario==='volume'?volume:['large','icon','offset','lazyfooter'].includes(scenario)?large:records,initial=['normal','lazyfooter'].includes(scenario)?2:1;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px Arial;margin:0;color:#222}main{max-width:1100px;padding:22px;margin:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #ddd;padding:10px}a{color:#165d9d}nav{padding:16px}button{padding:8px}#native{overflow:auto}@media(max-width:600px){main{padding:12px}td,th{padding:8px}}</style></head><body><header id="gh"><span data-testid="account-username">fixture-seller</span></header><main><div class="heading"><h1>All orders</h1></div><div id="native"></div><script>
@@ -39,6 +48,14 @@ function detailHTML(value){
   const id=C.orderUrl(value).id,present=id===number(6);
   if(id===number(10))return '<h1>Order details</h1><h2>Refunded</h2><p>You issued a full refund to the buyer.</p><div>Buyer paid</div><div>Shipped</div><button>Add tracking</button><section><strong>My note</strong><p>24.00 - 18.95 - TEST - 12/21</p><a href="#">Edit</a><a href="#">Delete</a></section>';
   if(id===number(15))return '<h1>Order details</h1><h2>Shipped on Dec 2</h2><button>View note</button><textarea>Private draft</textarea>';
+  if(id===number(20))return `<h2>Refunded</h2><div style="height:3500px"></div><script>
+    window.addEventListener('scroll',()=>document.body.insertAdjacentHTML('beforeend','<div><strong>My note</strong><div>Below the item</div></div>'),{once:true});</script>`;
+  if(id===number(16))return `<h2>Refunded</h2><button>Edit order note</button>
+    <script>setTimeout(()=>document.body.insertAdjacentHTML('beforeend','<dl><dt>My note</dt><dd>0 - 42.90 - TEST</dd><dt>Other details</dt><dd>not a note</dd></dl>'),1300)</script>`;
+  if(id===number(17))return `<h2>Refunded</h2><button onclick="this.hidden=true;document.querySelector('#action').hidden=false">More actions</button><button id="action" hidden>Add order note</button>`;
+  if(id===number(18))return `<h2>Refunded</h2><script>
+    if(sessionStorage.readBefore) document.body.insertAdjacentHTML('beforeend','<section><h5>My note</h5><p>Second read</p><button>Edit</button></section>');
+    sessionStorage.readBefore='yes'</script>`;
   return `<header id="gh"><span data-testid="account-username">fixture-seller</span></header><main><h1>Order details</h1><h2>Shipped on Oct 16</h2><h2>Canceled Series Collectible DVD</h2><dl><dt>Order date</dt><dd>${id===number(7)?'Oct 14, 2026':'Oct 16, 2026'}</dd></dl>${present?'<section><span>My note</span><p>Manual order, any note counts</p><button>Edit</button><button>Delete</button></section>':'<button onclick="document.querySelector(\'#menu\').hidden=false">More actions</button><div id="menu" hidden><button role="menuitem" onclick="window.submitted++">Add order note</button><button onclick="window.submitted++">Cancel order</button></div>'}<script>window.submitted=0</script></main>`;
 }
 (async()=>{
@@ -173,15 +190,18 @@ function detailHTML(value){
       await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.pending==='4',{},{timeout:15000});
       assert.equal(await panel.locator('[data-order-id="'+number(5)+'"] .saved-note').textContent(),'Saved after placing');
       await source.goto(url.replace('offset=4','scenario=refund'));
-      await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',{},{timeout:20000});
-      for(const keyword of [...C.KEYWORDS,'Refunded'])await panel.locator('[data-keyword="'+keyword+'"] summary').click();
+      await panel.locator('[data-keyword="Refunded"] summary').click();
+      await panel.locator('[data-keyword="Refunded"] .saved-note').filter({hasText:'Checking note...'}).first().waitFor({timeout:10000});
+      await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',{},{timeout:45000});
+      for(const keyword of C.KEYWORDS)await panel.locator('[data-keyword="'+keyword+'"] summary').click();
       const list=keyword=>panel.locator('[data-keyword="'+keyword+'"] li');
       assert.deepEqual(await list('Add Tracking').evaluateAll(rows=>rows.map(el=>el.dataset.orderId)),[number(11),number(12)]);
-      assert.deepEqual(await list('Refunded').evaluateAll(rows=>rows.map(el=>el.dataset.orderId)),[number(10),number(13)]);
+      assert.deepEqual(await list('Refunded').evaluateAll(rows=>rows.map(el=>el.dataset.orderId)),[10,13,16,17,18,19,20].map(number));
       assert.deepEqual(await list('Add Tracking').locator('.saved-note').allTextContents(),['26.16 - 26.99 - ALP - 12/21','No note']);
-      assert.deepEqual(await list('Check').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','<strong>call first</strong>','Note unavailable']);
+      assert.deepEqual(await list('Check').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','<strong>call first</strong>','Saved note (text unreadable)']);
       assert.equal(await panel.locator('.saved-note strong').count(),0);
-      assert.deepEqual(await list('Refunded').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','No note']);
+      assert.deepEqual(await list('Refunded').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','No note','0 - 42.90 - TEST','No note','Second read','0 - 0 - TEST','Below the item']);
+      assert.match(await panel.locator('.status').textContent(),/1 note unreadable/);
       assert.equal(await panel.getAttribute('data-pending'),'1');
       assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await source.screenshot({path:path.join(output,'refund-'+viewport.width+'.png'),fullPage:true});
@@ -206,7 +226,14 @@ function detailHTML(value){
       const beforeReturn=await worker.evaluate(()=>globalThis.created.length);
       await readerPage.locator('#gldn-orders-left #return').click();
       await source.waitForFunction(()=>document.visibilityState==='visible',null,{timeout:5000});
-      const sourceActive=await worker.evaluate(async()=> (await chrome.tabs.query({active:true})).some(tab=>tab.url.includes('scenario=volume')&&!globalThis.markers[tab.id]));assert.equal(sourceActive,true);
+      const sourceActive=await worker.evaluate(async()=>{
+        for(let attempt=0;attempt<50;attempt++){
+          if((await chrome.tabs.query({active:true})).some(tab=>tab.url.includes('scenario=volume')&&!globalThis.markers[tab.id]))return true;
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        return false;
+      });
+      assert.equal(sourceActive,true,'Return must activate the original Orders tab');
       assert.equal(await worker.evaluate(()=>globalThis.created.length),beforeReturn,'Mirroring/returning never starts another scan');
       await readerPage.bringToFront();
       await readerPage.goto(url.replace('ALL_ORDERS','AWAITING_SHIPMENT').replace('offset=4','scenario=empty'));

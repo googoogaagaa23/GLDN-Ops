@@ -58,6 +58,32 @@ test('a noted tracking order still verifies refund and note against the exact de
   row.note='none';current=(await h.send('visible')).result.summary;
   assert.equal(current.keywords[2].orders[0].noteText,'');assert.equal(current.pending,0);
 });
+test('refund and edit signals do not end the read before the saved note loads',async()=>{
+  let reads=0;
+  const h=harness({onScript:r=>{
+    if(r.args?.[0]!=='detail')return;
+    reads++;
+    return [{result:{ok:true,data:{id:r.args[1].id,refunded:true,canceled:false,
+      note:reads<=2?'unknown':'present',noteText:reads>4?'0 - 42.90 - TEST':''}}}];
+  }});
+  Object.assign(h.snapshot.rows[0],{note:'unknown',refunded:true,keywords:['Add Tracking']});
+  await h.send('start');const result=await h.finish();
+  assert.equal(result.summary.keywords[2].orders[0].noteText,'0 - 42.90 - TEST');
+  assert.equal(result.summary.pending,0);assert.equal(result.summary.keywords[0].count,0);
+  assert.equal(result.complete,true);
+});
+test('only unresolved notes get a bounded second pass; confirmed refunds never return to tracking',async()=>{
+  let visits=0;
+  const h=harness({onUpdate:(tab)=>{if(C.orderUrl(tab.url))visits++;},onScript:r=>{
+    if(r.args?.[0]!=='detail')return;
+    return [{result:{ok:true,data:{id:r.args[1].id,refunded:true,canceled:false,
+      note:'present',noteText:visits===2?'Saved on retry':''}}}];
+  }});
+  Object.assign(h.snapshot.rows[0],{note:'present',refunded:true,keywords:['Add Tracking']});
+  await h.send('start');const result=await h.finish();
+  assert.equal(visits,2);assert.equal(result.summary.keywords[2].orders[0].noteText,'Saved on retry');
+  assert.equal(result.summary.keywords[0].count,0);assert.equal(result.complete,true);
+});
 test('a mismatched order detail cannot supply a refund or a note',async()=>{
   const h=harness({onScript:r=>r.args?.[0]==='detail'?[{result:{ok:true,data:{id:'02-00001-00002',refunded:true,note:'present',noteText:'Wrong order'}}}]:undefined});
   h.snapshot.rows[0].keywords=['Add Tracking'];

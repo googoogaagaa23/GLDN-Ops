@@ -54,6 +54,14 @@ test('only confirmed full refunds leave tracking; Check remains independent and 
   assert.deepEqual(refunded.orders.map(r=>r.id),[row(1).id,row(5).id]);
   assert.equal(result.canceled,1);assert.equal(result.pending,0);assert.equal(result.keywordUnknown,1);
 });
+test('a later item in the same order does not erase a saved note or a full refund',()=>{
+  const run=state();
+  C.append(run,page([row(1,{refunded:true,note:'present',noteText:'0 - 0 - TEST'})],{start:1,end:1,total:2}));
+  C.append(run,page([row(1,{note:'unknown',keywords:['Add Tracking']})],{start:2,end:2,total:2}));
+  const result=C.summary(Object.values(run.rows),now);
+  assert.equal(result.keywords[2].orders[0].noteText,'0 - 0 - TEST');
+  assert.equal(result.unreadableNotes,0);assert.equal(result.keywords[0].count,0);
+});
 test('multi-item orders appearing on different pages merge keyword evidence without double counting',()=>{
   const run=state();C.append(run,page([row(1,{keywords:['Check']})],{start:1,end:1,total:2}));
   C.append(run,page([row(1,{keywords:['Add Tracking']})],{start:2,end:2,total:2}));

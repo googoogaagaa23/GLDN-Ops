@@ -45,7 +45,9 @@
     const find=pattern=>values[headers.findIndex(value=>pattern.test(value))]||null;
     cache?.cells.set(row,find);return find;
   }
-  const noteSelector='[data-testid="order-note"],.order-note,.orderNote,.private-note';
+  const noteSelector='[data-testid="order-note"],[data-testid="seller-note"],.order-note,.orderNote,.private-note,.seller-note';
+  const editor='textarea,input,[contenteditable="true"]';
+  const emptyNote=/^(?:no notes?|--|-|add(?: (?:a|an|private|order))* note)$/i;
   function noteText(node){
     const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),parts=[];
     while(walker.nextNode()){
@@ -59,24 +61,43 @@
     const labels=controls(row).map(signal);
     const edit=labels.some(value=>/^(?:edit|view)(?: (?:a|the|your|private|order))* note(?: for (?:this )?order)?$|^(?:note added|has note)$/i.test(value));
     let cell=cells(row)(/^(?:private |order |my )?notes?$/i)||all(noteSelector,row)[0];
-    if(!visible(cell)&&/\bmy note\b/i.test(text(row))){
+    if((!visible(cell)||!noteText(cell))&&/\bmy note\b/i.test(text(row))){
       // Only climb within this order and never copy the rest of the order card.
-      const marker=all('span,div,dt,dd,p,b,strong,h2,h3,h4,td',row).find(el=>/^my note(?:\s*:|$)/i.test(C.text(el.firstChild?.nodeValue))||/^my note\s*:?$/i.test(text(el)));
-      let box=marker;
-      for(let depth=0;box&&box!==row&&depth<5;depth++,box=box.parentElement){
-        if(!/^my note/i.test(text(box))||text(box).length>340||box.querySelector('a[href*="/ord/details"],a[href*="/itm/"],table,dl'))break;
-        if(noteText(box)){cell=box;break;}
+      const markers=all('span,div,dt,dd,p,b,strong,h2,h3,h4,h5,h6,td,th,label,section,[role="heading"]',row)
+        .filter(el=>!el.closest('button,a,[role="button"],[contenteditable="true"]')&&
+          (/^my note(?:\s*:|$)/i.test(C.text(el.firstChild?.nodeValue))||/^my note\s*:?$/i.test(text(el))));
+      for(const marker of markers){
+        const sibling=marker.nextElementSibling;
+        if(marker.matches('dt,th')&&sibling?.matches('dd,td')&&visible(sibling)){cell=sibling;break;}
+        let box=marker;
+        for(let depth=0;box&&box!==row&&depth<6;depth++,box=box.parentElement){
+          if(!/^my note\b/i.test(text(box))||text(box).length>340||box.querySelector('a[href*="/ord/details"],a[href*="/itm/"],table,dl'))break;
+          if(noteText(box)){cell=box;break;}
+        }
+        if(visible(cell)&&noteText(cell))break;
       }
     }
     if(visible(cell)){
-      if(all('textarea,input,[contenteditable="true"]',cell).length)return {note:'unknown'};
+      if(all(editor,cell).length)return {note:'unknown'};
       const content=noteText(cell);
-      if(content&&!/^(?:no notes?|--|-|add(?: (?:a|an|private|order))* note)$/i.test(content))return {note:'present',noteText:content};
-      if(!edit)return {note:'none'};
+      if(content&&!emptyNote.test(content))return {note:'present',noteText:content};
+      if(!edit&&emptyNote.test(content))return {note:'none'};
     }
     if(edit)return {note:'present'};
     if(labels.some(value=>/^add(?: (?:a|an|private|order))* note(?: (?:to|for) (?:this )?order)?$/i.test(value)))return {note:'none'};
     return {note:'unknown'};
+  }
+  function listNote(row,id){
+    const saved=note(row);
+    if(saved.noteText||!row.matches('tr,[role="row"]'))return saved;
+    // Some layouts put My note in a continuation row. Never cross another order boundary.
+    const next=row.nextElementSibling;
+    if(!visible(next)||!next.matches('tr,[role="row"]')||!/^my note\b/i.test(text(next))||
+      next.querySelector('a[href*="/ord/details"],a[href*="/itm/"],input[type="checkbox"]'))return saved;
+    const owner=next.getAttribute('data-order-id')||next.getAttribute('data-order');
+    if(owner&&owner!==id)return saved;
+    const extra=note(next);
+    return extra.noteText?extra:saved;
   }
   function status(row){
     const candidate=cells(row)(/^(?:order )?status$/i)||all('[data-testid="order-status"],.order-status,.orderStatus',row)[0];
@@ -150,8 +171,13 @@
     for(const {anchor,parsed} of links){
       if(!visible(anchor))continue;
       const row=container(anchor,parsed.id,ancestry);if(!row){unknownIds++;continue;}
-      let values=rowValues.get(row);if(!values){values={date:orderDate(row),...note(row),...status(row),keywords:keywords(row)};rowValues.set(row,values);}
-      rows.set(parsed.id,{id:parsed.id,url:parsed.url,...values,keywords:[...new Set([...(rows.get(parsed.id)?.keywords||[]),...values.keywords])]});
+      let values=rowValues.get(row);if(!values){values={date:orderDate(row),...listNote(row,parsed.id),...status(row),keywords:keywords(row)};rowValues.set(row,values);}
+      const prior=rows.get(parsed.id);
+      const noteText=values.noteText||prior?.noteText;
+      rows.set(parsed.id,{id:parsed.id,url:parsed.url,...values,
+        ...(noteText?{note:'present',noteText}:{}),refunded:prior?.refunded===true?true:values.refunded,
+        canceled:prior?.canceled===true?true:values.canceled??prior?.canceled??null,
+        keywords:[...new Set([...(prior?.keywords||[]),...values.keywords])]});
     }
     const body=text(document.body),match=body.match(/\b(?:Results?|Orders?)\s*:?\s*([\d,]+)\s*[-\u2013]\s*([\d,]+)\s+(?:of|out of)\s+([\d,]+)/i);
     const range=match?{start:Number(match[1].replace(/,/g,'')),end:Number(match[2].replace(/,/g,'')),total:Number(match[3].replace(/,/g,''))}:null;
@@ -161,15 +187,25 @@
       hasNext:!!nav.next&&!disabled(nav.next),terminal:empty||!!nav.next&&disabled(nav.next)||!!range&&range.end===range.total&&!nav.next,
       first:empty||range?.start===1||nav.page===1||!!nav.previous&&disabled(nav.previous),canFirst:!!nav.first&&!disabled(nav.first),canPrevious:!!nav.previous&&!disabled(nav.previous)};
   }
-  function detail(id,openMenu){
+  function detail(id,openMenu,revealNote){
     const parsed=C.orderUrl(location.href);if(!parsed||parsed.id!==id)throw Error('The order detail reader changed to a different order.');guard();
     const saved=note(document.body),evidence=status(document.body);
-    if(saved.note==='unknown'&&openMenu&&!evidence.refunded){const more=controls(document).filter(el=>/^more actions$/i.test(signal(el)));if(more.length===1&&!disabled(more[0]))more[0].click();}
+    if(revealNote&&!saved.noteText&&!revealedNotes.has(document.body)){
+      revealedNotes.add(document.body);
+      window.scrollTo(0,document.scrollingElement?.scrollHeight||document.documentElement.scrollHeight);
+    }
+    if(saved.note==='unknown'&&openMenu){
+      const more=controls(document).filter(el=>/^more actions$/i.test(signal(el)));
+      if(more.length===1&&!disabled(more[0])&&more[0].getAttribute('aria-expanded')!=='true'&&!openedMenus.has(more[0])){
+        openedMenus.add(more[0]);more[0].click();
+      }
+    }
     const body=text(document.body);let cancel=evidence.canceled;
     if(/\b(?:this order (?:was|has been) cancel(?:l)?ed|you cancel(?:l)?ed this order|order cancellation (?:is )?complete)\b/i.test(body))cancel=true;
     if(cancel===null&&/\b(?:shipped on|you successfully shipped your order|awaiting shipment|buyer paid)\b/i.test(body))cancel=false;
     return {id,url:parsed.url,account:account(),date:orderDate(document.body),...saved,canceled:cancel,refunded:evidence.refunded};
   }
+  const openedMenus=new WeakSet(),revealedNotes=new WeakSet();
   globalThis.GLDN_ORDERS_LEFT_READER=(action,args={})=>{
     cache={text:new WeakMap(),visible:new WeakMap(),cells:new WeakMap(),headers:new WeakMap()};
     try{
@@ -178,7 +214,7 @@
         return {scope:C.scope(location.href),account:account()};
       }
       if(action==='read')return snapshot();
-      if(action==='detail')return detail(args.id,args.openMenu===true);
+      if(action==='detail')return detail(args.id,args.openMenu===true,args.revealNote===true);
       if(action==='reveal-pagination'){
         snapshot();window.scrollTo(0,document.scrollingElement?.scrollHeight||document.documentElement.scrollHeight);return {changed:true};
       }
