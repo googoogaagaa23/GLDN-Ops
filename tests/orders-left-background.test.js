@@ -40,6 +40,32 @@ test('caller-supplied URLs cannot redirect the order reader',async()=>{
   const h=harness();await h.send('start',h.sender,{url:'https://evil.test/'});await h.finish();
   assert.equal(h.calls.find(call=>call[0]==='update')[2].url,h.sender.tab.url);
 });
+test('a noted tracking order still verifies refund and note against the exact detail page',async()=>{
+  const h=harness({onScript:request=>{
+    if(request.args?.[0]!=='detail')return;
+    const {id,openMenu}=request.args[1];assert.equal(openMenu,false);
+    return [{result:{ok:true,data:{id,canceled:false,refunded:true,note:'present',noteText:'Stored detail'}}}];
+  }});
+  const row=h.snapshot.rows[0];
+  Object.assign(row,{note:'present',keywords:['Add Tracking','Check']});
+  await h.send('start');const result=await h.finish();
+  assert.equal(result.complete,true);assert.equal(result.summary.keywords[0].count,0);
+  assert.equal(result.summary.keywords[2].orders[0].noteText,'Stored detail');
+  let current=(await h.send('visible')).result.summary;
+  assert.equal(current.keywords[1].orders[0].noteText,'Stored detail');
+  row.noteText='Revised';current=(await h.send('visible')).result.summary;
+  assert.equal(current.keywords[2].orders[0].noteText,'Revised');
+  row.note='none';current=(await h.send('visible')).result.summary;
+  assert.equal(current.keywords[2].orders[0].noteText,'');assert.equal(current.pending,0);
+});
+test('a mismatched order detail cannot supply a refund or a note',async()=>{
+  const h=harness({onScript:r=>r.args?.[0]==='detail'?[{result:{ok:true,data:{id:'02-00001-00002',refunded:true,note:'present',noteText:'Wrong order'}}}]:undefined});
+  h.snapshot.rows[0].keywords=['Add Tracking'];
+  await h.send('start');const result=await h.finish();
+  assert.equal(result.complete,false);assert.match(result.error,/different order/);
+  assert.equal(result.summary.keywords[0].count,1);
+  assert.equal(result.summary.keywords[0].orders[0].noteText,'');
+});
 test('visible saved notes and cancellations update the total without another full scan',async()=>{
   const h=harness();await h.send('start');await h.finish();
   h.snapshot.rows[0].note='present';let result=await h.send('visible');assert.equal(result.result.summary.pending,0);assert.equal(result.result.summary.noted,1);
@@ -131,7 +157,7 @@ test('five-page scans stop at page five, keep keyword matches on noted orders an
   const h=harness({onScript:(request,tabs,store,snapshot)=>{
     if(request.target.tabId===2||request.files)return;
     if(request.args?.[0]==='next'){current++;nextClicks++;return [{result:{ok:true,data:{changed:true}}}];}
-    if(request.args?.[0]==='read')return [{result:{ok:true,data:{...structuredClone(snapshot),rows:[{...snapshot.rows[0],id:'01-00001-'+String(current).padStart(5,'0'),url:'https://www.ebay.com/sh/ord/details?orderid=01-00001-'+String(current).padStart(5,'0'),note:current===2?'present':'none',keywords:current===5?['Add Tracking','Check']:['Check']}],range:{start:current,end:current,total:8},first:current===1,terminal:false,hasNext:true}}}];
+    if(request.args?.[0]==='read')return [{result:{ok:true,data:{...structuredClone(snapshot),rows:[{...snapshot.rows[0],id:'01-00001-'+String(current).padStart(5,'0'),url:'https://www.ebay.com/sh/ord/details?orderid=01-00001-'+String(current).padStart(5,'0'),refunded:false,noteText:current===2?'saved':'',note:current===2?'present':'none',keywords:current===5?['Add Tracking','Check']:['Check']}],range:{start:current,end:current,total:8},first:current===1,terminal:false,hasNext:true}}}];
   }});
   await h.send('start',h.sender,{pageLimit:100});const result=await h.finish();
   assert.equal(result.complete,true);assert.equal(result.limited,true);assert.equal(result.pages,5);assert.equal(result.pageLimit,5);assert.equal(nextClicks,4);

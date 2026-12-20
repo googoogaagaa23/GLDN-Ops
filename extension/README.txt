@@ -1,4 +1,9 @@
-GLDN Ops v3.12.66
+GLDN Ops v3.12.67
+
+v3.12.67 Orders left to place:
+- Expand Add Tracking, Check or Refunded to see the saved My note beside each order. No note means a confirmed absence; Note unavailable means the text could not be read.
+- Confirmed full refunds leave Add Tracking and orders left. Partial and pending refunds stay eligible for tracking. Check remains independent.
+- Open lists keep their position during scan updates. Recount refreshes the first five pages. No refunds, order changes or note edits are made.
 
 v3.12.66 Feedback, offer details and Orders filters:
 - Blank and unrecognized rating icons no longer stop a feedback scan. Only verified ratings count toward percentages.

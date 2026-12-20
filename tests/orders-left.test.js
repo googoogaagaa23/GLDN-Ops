@@ -42,6 +42,18 @@ test('keyword counts include noted orders once, exclude canceled orders and keep
   assert.equal(C.summary([row(6,{keywords:undefined})],now).keywordUnknown,1);
 });
 
+test('only confirmed full refunds leave tracking; Check remains independent and notes stay on their own orders',()=>{
+  const result=C.summary([
+    row(1,{refunded:true,keywords:C.KEYWORDS}),row(2,{refunded:false,note:'present',noteText:'saved',keywords:C.KEYWORDS}),
+    row(3,{keywords:['Add Tracking'],note:'unknown',noteText:'draft',refundCheckFailed:true}),
+    row(4,{refunded:true,canceled:true,keywords:C.KEYWORDS}),row(5,{refunded:true,note:'present',noteText:'other'})
+  ],now);
+  const [tracking,check,refunded]=result.keywords;
+  assert.deepEqual(tracking.orders.map(r=>r.noteText),['saved','']);
+  assert.deepEqual(check.orders.map(r=>r.id),[row(1).id,row(2).id]);
+  assert.deepEqual(refunded.orders.map(r=>r.id),[row(1).id,row(5).id]);
+  assert.equal(result.canceled,1);assert.equal(result.pending,0);assert.equal(result.keywordUnknown,1);
+});
 test('multi-item orders appearing on different pages merge keyword evidence without double counting',()=>{
   const run=state();C.append(run,page([row(1,{keywords:['Check']})],{start:1,end:1,total:2}));
   C.append(run,page([row(1,{keywords:['Add Tracking']})],{start:2,end:2,total:2}));

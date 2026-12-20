@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const root=path.resolve(__dirname,'..'),extension=path.join(root,'extension'),output=path.join(root,'.test-tmp','orders-left-v3.12.66');
+const root=path.resolve(__dirname,'..'),extension=path.join(root,'extension'),version=require('../extension/manifest.json').version,output=path.join(root,'.test-tmp','orders-left-v'+version);
 const C=require('../extension/orders-left-core.js');
 const number=n=>'01-00001-'+String(n).padStart(5,'0');
 const url='https://www.ebay.com/sh/ord/?filter=status:ALL_ORDERS&offset=4';
@@ -8,13 +8,25 @@ const records=[1,2,3,4,5,6,7,8,9].map(n=>({id:number(n),date:n===7?'':'2026-10-'
 const large=Array.from({length:235},(_,n)=>({id:number(n+1),date:'2026-10-'+(n%2?'16':'15'),note:(n+1)%5?'none':'present',canceled:(n+1)%11===0,sample:(n%7===0?'Add Tracking ':'')+(n%5===0?'Check ':'')}));
 const volume=Array.from({length:1501},(_,n)=>({...large[n%large.length],id:number(n+1)}));
 function ordersHTML(value){
+  if(new URL(value).searchParams.get('scenario')==='refund'){
+    const samples=[
+      ['Shipped on Dec 2','Add Tracking Check','<button aria-label="Edit note">Edit</button>'],
+      ['Partially refunded','Add Tracking','<div>My note: 26.16 - 26.99 - ALP - 12/21 <button>Edit</button><button>Delete</button></div>'],
+      ['Refund pending','Add Tracking','<button>Add note</button>'],
+      ['Refunded','Add Tracking','<button>Add note</button>'],
+      ['Shipped on Dec 2','Check','<div><b>My note</b> &lt;strong&gt;call first&lt;/strong&gt;<button>Delete</button></div>'],
+      ['Shipped on Dec 2','Check','<button aria-label="View note">View</button>']
+    ];
+    const rows=samples.map(([status,keywords,note],i)=>'<tr><td'+(i===0?' class="order-status"':'')+'>'+status+'</td><td><a href="/sh/ord/details?orderid='+number(i+10)+'">'+number(i+10)+'</a> '+keywords+note+'</td><td>Dec 2, 2026</td></tr>').join('');
+    return '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main><h1>Manage all orders</h1><p>Results: 1-6 of 6</p><div style="overflow:auto"><table><thead><tr><th>Actions</th><th>Order</th><th>Date sold</th></tr></thead><tbody>'+rows+'</tbody></table></div></main>';
+  }
   const scenario=new URL(value).searchParams.get('scenario')||'normal',data=scenario==='volume'?volume:['large','icon','offset','lazyfooter'].includes(scenario)?large:records,initial=['normal','lazyfooter'].includes(scenario)?2:1;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px Arial;margin:0;color:#222}main{max-width:1100px;padding:22px;margin:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #ddd;padding:10px}a{color:#165d9d}nav{padding:16px}button{padding:8px}#native{overflow:auto}@media(max-width:600px){main{padding:12px}td,th{padding:8px}}</style></head><body><header id="gh"><span data-testid="account-username">fixture-seller</span></header><main><div class="heading"><h1>All orders</h1></div><div id="native"></div><script>
   const records=${JSON.stringify(data)},scenario=${JSON.stringify(scenario)};let page=${initial};window.submitted=0;
   function render(){
     if(scenario==='empty'){document.querySelector('#native').innerHTML='<p>No orders found</p>';return;}
     const per=scenario==='volume'?200:['large','icon','offset','lazyfooter'].includes(scenario)?100:4,start=(page-1)*per,end=Math.min(start+per,records.length),slice=records.slice(start,end);
-    const rows=slice.map(row=>'<tr data-order="'+row.id+'"><td><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">'+row.id+'</a>'+(row.id.endsWith('00005')?'<br><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">Second item in same order</a>':'')+'<span class="sample">'+row.sample+'</span><span hidden>Check Add Tracking</span><span id="gldn-row-'+row.id+'">Check Add Tracking</span></td><td>'+(scenario==='normal'&&row.id.endsWith('00001')?'<time datetime="2026-10-16T01:00:00Z">Oct 15, 2026</time>':row.date)+'</td><td class="order-status">'+(row.canceled?(row.id.endsWith('00008')?'Cancelled':'Canceled'):'Shipped')+'</td><td class="order-note">'+(row.note==='unknown'?'<textarea aria-label="Unsaved draft">Check Add Tracking</textarea>':row.note==='present'?'0':'<button aria-label="Add note" onclick="window.submitted++">Add note</button>')+'</td></tr>').join('');
+    const rows=slice.map(row=>'<tr data-order="'+row.id+'"><td><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">'+row.id+'</a>'+(row.id.endsWith('00005')?'<br><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">Second item in same order</a>':'')+'<span class="sample">'+row.sample+'</span><span hidden>Check Add Tracking</span><span id="gldn-row-'+row.id+'">Check Add Tracking</span></td><td>'+(scenario==='normal'&&row.id.endsWith('00001')?'<time datetime="2026-10-16T01:00:00Z">Oct 15, 2026</time>':row.date)+'</td><td class="order-status">'+(row.canceled?(row.id.endsWith('00008')?'Cancelled':'Canceled'):records.length>100?'Awaiting shipment':'Shipped')+'</td><td class="order-note">'+(row.note==='unknown'?'<textarea aria-label="Unsaved draft">Check Add Tracking</textarea>':row.note==='present'?'0':'<button aria-label="Add note" onclick="window.submitted++">Add note</button>')+'</td></tr>').join('');
     let navigation='<button aria-label="Go to next page" '+(end===records.length?'aria-disabled="true"':'')+' onclick="nextPage()">Next</button>';
     if(scenario==='volume')navigation=Array.from({length:Math.ceil(records.length/per)},(_,i)=>'<button aria-label="Go to page '+(i+1)+'" onclick="page='+(i+1)+';render()">'+(i+1)+'</button>').join('');
     if(scenario==='icon')navigation='<button class="pagination__next" aria-label="More results" '+(end===records.length?'disabled':'')+' onclick="nextPage()">&#8594;</button>';
@@ -25,6 +37,8 @@ function ordersHTML(value){
 }
 function detailHTML(value){
   const id=C.orderUrl(value).id,present=id===number(6);
+  if(id===number(10))return '<h1>Order details</h1><h2>Refunded</h2><p>You issued a full refund to the buyer.</p><div>Buyer paid</div><div>Shipped</div><button>Add tracking</button><section><strong>My note</strong><p>24.00 - 18.95 - TEST - 12/21</p><a href="#">Edit</a><a href="#">Delete</a></section>';
+  if(id===number(15))return '<h1>Order details</h1><h2>Shipped on Dec 2</h2><button>View note</button><textarea>Private draft</textarea>';
   return `<header id="gh"><span data-testid="account-username">fixture-seller</span></header><main><h1>Order details</h1><h2>Shipped on Oct 16</h2><h2>Canceled Series Collectible DVD</h2><dl><dt>Order date</dt><dd>${id===number(7)?'Oct 14, 2026':'Oct 16, 2026'}</dd></dl>${present?'<section><span>My note</span><p>Manual order, any note counts</p><button>Edit</button><button>Delete</button></section>':'<button onclick="document.querySelector(\'#menu\').hidden=false">More actions</button><div id="menu" hidden><button role="menuitem" onclick="window.submitted++">Add order note</button><button onclick="window.submitted++">Cancel order</button></div>'}<script>window.submitted=0</script></main>`;
 }
 (async()=>{
@@ -42,15 +56,15 @@ function detailHTML(value){
     await page.evaluate(()=>GLDN_ORDERS_LEFT_READER('next'));
     assert.equal(await page.evaluate(()=>window.pageClicks),1);assert.equal(await page.evaluate(()=>window.submitted),0);
     console.log(JSON.stringify({nativeNavigationSafety:true,unrelatedNumericButtonUntouched:true,standaloneIconSupported:true}));
-    await page.evaluate(()=>{
+    await page.evaluate(version=>{
       window.connectionRecovered=false;window.scanStarts=0;
       const saved={scope:GLDN_ORDERS_LEFT.scope(location.href),busy:false,complete:true,pages:1,pageLimit:5,scanVersion:GLDN_ORDERS_LEFT.SCAN_VERSION,checkedAt:Date.now(),summary:GLDN_ORDERS_LEFT.summary([]),message:'Complete',hasReader:false};
-      window.chrome={runtime:{getURL:()=>'',getManifest:()=>({version:'3.12.66'}),sendMessage:async({op})=>{
+      window.chrome={runtime:{getURL:()=>'',getManifest:()=>({version}),sendMessage:async({op})=>{
         if(op==='eligible')return window.connectionRecovered?{ok:true,result:{eligible:true,reader:false}}:{ok:false,error:'Fixture browser connection unavailable'};
         if(op==='start')window.scanStarts++;
         return {ok:true,result:saved};
       }}};
-    });
+    },version);
     await page.addScriptTag({path:path.join(extension,'orders-left.js')});
     await page.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.shadowRoot?.querySelector('.status.error'));
     assert.equal(await page.locator('#gldn-orders-left output').textContent(),'Count unavailable');
@@ -61,6 +75,57 @@ function detailHTML(value){
     await page.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true');
     assert.equal(await page.evaluate(()=>window.scanStarts),0,'Connection recovery and remount reconnect to existing results');
     console.log(JSON.stringify({startupErrorVisible:true,connectionRecovery:true,remountReconnects:true,noDuplicateScan:true}));
+    for(const viewport of [{width:1366,height:1000},{width:390,height:844}]){
+      await page.setViewportSize(viewport);
+      await page.goto(url);
+      for(const file of ['orders-left-core.js','orders-left-reader.js'])await page.addScriptTag({path:path.join(extension,file)});
+      await page.evaluate(version=>{
+        const C=GLDN_ORDERS_LEFT;
+        window.stage=0;
+        window.chrome={runtime:{getURL:()=>'',getManifest:()=>({version}),sendMessage:async({op})=>{
+          if(op==='eligible')return {ok:true,result:{eligible:true,reader:false}};
+          const rows=Array.from({length:40},(_,i)=>{
+            const id='01-00001-'+String(i+1).padStart(5,'0');
+            return {id,url:'https://www.ebay.com/sh/ord/details?orderid='+id,date:'2026-12-19',keywords:C.KEYWORDS,canceled:false,
+              note:'present',noteText:stage>=2&&i===0?'Long note '.repeat(16):'26.16 - 26.99 - ALP - 12/21'};
+          });
+          if(stage>=2)rows.push({...rows[0],id:'02-00001-00001',date:'2026-12-02',url:'',keywords:['Add Tracking']});
+          if(stage>=3)rows[0].keywords=['Add Tracking'];
+          return {ok:true,result:{scope:C.scope(location.href),scanVersion:C.SCAN_VERSION,busy:stage<3,complete:stage>=3,
+            pages:1,summary:C.summary(rows),message:'Checking notes: '+stage}};
+        }}};
+      },version);
+      await page.addScriptTag({path:path.join(extension,'orders-left.js')});
+      const panel=page.locator('#gldn-orders-left');
+      for(const keyword of C.KEYWORDS)await panel.locator('[data-keyword="'+keyword+'"] summary').click();
+      const before=await panel.evaluate(el=>{
+        const root=el.shadowRoot;
+        const lists=[...root.querySelectorAll('ul')];
+        lists[0].scrollTop=105;lists[1].scrollTop=219;
+        const top=list=>[...list.children].find(li=>li.getBoundingClientRect().bottom>list.getBoundingClientRect().top);
+        top(lists[0]).firstElementChild.focus({preventScroll:true});
+        window.scrollState=()=>[...root.querySelectorAll('ul')].map(list=>({
+          open:list.parentElement.open,id:top(list)?.textContent,
+          offset:top(list)?.getBoundingClientRect().top-list.getBoundingClientRect().top,
+          focused:root.activeElement?.textContent,scroll:list.scrollTop
+        }));
+        return scrollState();
+      });
+      assert.ok(before[0].scroll>0&&before[1].scroll>before[0].scroll);
+      for(const step of [1,2,3]){
+        await page.evaluate(step=>window.stage=step,step);
+        await panel.locator('.status').filter({hasText:'Checking notes: '+step}).waitFor({timeout:6000});
+        const after=await page.evaluate(()=>scrollState());
+        if(step===1)assert.deepEqual(after,before,'Progress-only polling must not reset scroll or focus');
+        for(const [i,list] of after.entries()){
+          assert.equal(list.open,true);assert.equal(list.id,before[i].id);assert.equal(list.focused,before[i].focused);
+          assert.ok(Math.abs(list.offset-before[i].offset)<=1,'The same order should stay at the same position');
+        }
+      }
+      assert.deepEqual(await panel.locator('details').evaluateAll(boxes=>boxes.map(box=>box.dataset.count)),['41','39']);
+      await page.screenshot({path:path.join(output,'scroll-'+viewport.width+'.png'),fullPage:true});
+      console.log(JSON.stringify({viewport,independentScroll:true,focusRetained:true,insertAndRemoveAbove:true,completionStable:true}));
+    }
   }finally{await probe.close();}
   const fixtureScript=ordersHTML(url).match(/<script>([\s\S]*?)<\/script>/)[1];
   fs.writeFileSync(path.join(output,'fixture-page.js'),fixtureScript);new Function(fixtureScript);
@@ -73,7 +138,7 @@ function detailHTML(value){
     chrome.tabs.update=async(id,options)=>{if(!options.url)return update(id,options);const done=new Promise(resolve=>globalThis.release[id]=resolve);globalThis.pending.push({id,url:options.url,marker:globalThis.markers[id]});await done;return chrome.tabs.get(id);};
     chrome.scripting.executeScript=async options=>{const tab=await chrome.tabs.get(options.target.tabId);if(tab.status==='loading')globalThis.loadingReads.push({id:tab.id,url:tab.url,immediate:options.injectImmediately===true});if(tab.url.includes('scenario=delayed')&&globalThis.markers[tab.id]&&options.args?.[0]==='read'&&globalThis.delayedReads++===0)await new Promise(resolve=>setTimeout(resolve,11000));return execute(options);};
     importScripts('orders-left-core.js','orders-left-background.js');`);
-  fs.writeFileSync(path.join(fixture,'manifest.json'),JSON.stringify({manifest_version:3,name:'GLDN orders left isolated fixture',version:'3.12.66',permissions:['storage','tabs','scripting'],host_permissions:['https://*.ebay.com/*'],background:{service_worker:'background.js'},content_scripts:[{matches:['https://*.ebay.com/*'],js:['orders-left-core.js','orders-left-reader.js','orders-left.js'],run_at:'document_idle'}],web_accessible_resources:[{resources:['icons/icon48.png'],matches:['https://*.ebay.com/*']}]}));
+  fs.writeFileSync(path.join(fixture,'manifest.json'),JSON.stringify({manifest_version:3,name:'GLDN orders left isolated fixture',version,permissions:['storage','tabs','scripting'],host_permissions:['https://*.ebay.com/*'],background:{service_worker:'background.js'},content_scripts:[{matches:['https://*.ebay.com/*'],js:['orders-left-core.js','orders-left-reader.js','orders-left.js'],run_at:'document_idle'}],web_accessible_resources:[{resources:['icons/icon48.png'],matches:['https://*.ebay.com/*']}]}));
   const results=[];
   for(const viewport of [{width:1366,height:1000},{width:390,height:844}]){
     const profile=fs.mkdtempSync(path.join(output,'profile-'));
@@ -106,6 +171,21 @@ function detailHTML(value){
       await source.screenshot({path:path.join(output,viewport.width===390?'mobile.png':'desktop.png'),fullPage:true});
       await source.locator('[data-order="'+number(5)+'"] .order-note').evaluate(el=>el.textContent='Saved after placing');
       await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.pending==='4',{},{timeout:15000});
+      assert.equal(await panel.locator('[data-order-id="'+number(5)+'"] .saved-note').textContent(),'Saved after placing');
+      await source.goto(url.replace('offset=4','scenario=refund'));
+      await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',{},{timeout:20000});
+      for(const keyword of [...C.KEYWORDS,'Refunded'])await panel.locator('[data-keyword="'+keyword+'"] summary').click();
+      const list=keyword=>panel.locator('[data-keyword="'+keyword+'"] li');
+      assert.deepEqual(await list('Add Tracking').evaluateAll(rows=>rows.map(el=>el.dataset.orderId)),[number(11),number(12)]);
+      assert.deepEqual(await list('Refunded').evaluateAll(rows=>rows.map(el=>el.dataset.orderId)),[number(10),number(13)]);
+      assert.deepEqual(await list('Add Tracking').locator('.saved-note').allTextContents(),['26.16 - 26.99 - ALP - 12/21','No note']);
+      assert.deepEqual(await list('Check').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','<strong>call first</strong>','Note unavailable']);
+      assert.equal(await panel.locator('.saved-note strong').count(),0);
+      assert.deepEqual(await list('Refunded').locator('.saved-note').allTextContents(),['24.00 - 18.95 - TEST - 12/21','No note']);
+      assert.equal(await panel.getAttribute('data-pending'),'1');
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await source.screenshot({path:path.join(output,'refund-'+viewport.width+'.png'),fullPage:true});
+      console.log(JSON.stringify({viewport,refundExcluded:true,partialAndPendingKept:true,notesInline:true}));
       await source.goto(url.replace('offset=4','scenario=large'));
       await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',{},{timeout:45000});
       assert.equal(Number(await panel.getAttribute('data-pending')),C.summary(large).pending);assert.match(await panel.locator('.status').textContent(),/235 orders checked across 3 pages/);

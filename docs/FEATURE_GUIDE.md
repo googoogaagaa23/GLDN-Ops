@@ -1,6 +1,6 @@
 # GLDN Ops Feature Guide
 
-Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.66. Do not edit the generated Markdown or extension HTML directly.
+Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.67. Do not edit the generated Markdown or extension HTML directly.
 
 GLDN Ops assists marketplace workflows. It does not replace eBay, Amazon, Poshmark, Walmart, EcomSniper, or the shared Tasks sheet.
 
@@ -110,7 +110,7 @@ Core/background tests cover exact IDs, note labels, SKU decoding, cached links, 
 
 **Evidence status:** PARTIAL
 
-**Purpose:** Read the first five Orders pages for note-free order totals and separate Add Tracking / Check matches, excluding cancellations.
+**Purpose:** Read the first five Orders pages for note-free order totals and saved notes in Add Tracking, Check and Refunded. Canceled orders are excluded.
 
 ### Prerequisites
 
@@ -123,8 +123,8 @@ Core/background tests cover exact IDs, note labels, SKU decoding, cached links, 
 1. Open eBay Orders. The Orders left to place section appears automatically under the heading with the installed extension version.
 2. Wait for First 5 pages read or a verified earlier end. GLDN starts at page one and reads up to five pages under current filters in inactive helper tabs, without moving the visible page.
 3. Opening a background Orders reader shows the original counter's results. Use Return to Orders counter to reach the original tab; no second scan is launched for the same filters. If the filters no longer match, selecting that reader starts a fresh count for its own filters.
-4. Read each weekday/date group. An order with any saved note is excluded from orders left, and canceled/cancelled orders are ignored. Several items in one order count once.
-5. Expand Add Tracking or Check for separate keyword counts and date/order links. Keyword results include noted orders but exclude cancellations, hidden text and unsaved drafts. Opening a review link makes no order changes.
+4. Read each weekday/date group. An order with any saved note is excluded from orders left, and canceled/cancelled orders are ignored. Several items in one order count once. Confirmed full refunds leave orders left and Add Tracking but remain visible under Refunded. Partial and pending refunds stay eligible for tracking.
+5. Expand Add Tracking, Check or Refunded to see the saved My note beside each order. Lists keep their place during updates. No note means no saved note; Note unavailable means GLDN could not read the text. Keyword results include noted orders but exclude cancellations, hidden text and unsaved drafts. Opening a review link makes no order changes.
 6. Notes, dates or status hidden by the list are checked on the exact native order details. No note is created or edited.
 7. Saving a note or changing visible cancellation status refreshes the count. Use Recount for changes elsewhere or a fresh first-five-page scan.
 8. Stop leaves partial results. If eBay requires sign-in or verification, use Open reader, finish it manually, then Recount.
@@ -135,7 +135,7 @@ This counter never purchases, cancels, ships or changes orders and never edits o
 
 ### Expected Output
 
-A first-five-page total, oldest-first weekday/date groups such as Thursday, 10/15 50 orders left, and separate Add Tracking / Check order links. Partial reads show lower-bound counts and unresolved evidence, never a verified empty backlog.
+A first-five-page total, oldest-first weekday/date groups such as Thursday, 10/15 50 orders left, and separate Add Tracking, Check and Refunded links with notes. Partial reads show provisional counts and unresolved evidence, never a verified empty backlog.
 
 ### Failure Recovery
 
@@ -152,7 +152,7 @@ A first-five-page total, oldest-first weekday/date groups such as Thursday, 10/1
 
 ### Evidence
 
-Core/background tests cover first-five-page completion without a sixth-page read, keyword/deduplication/cancellation rules, safe review links, saved reader ownership, response reuse and incomplete evidence. Reader-view regressions cover mirrored/retained results, Return without duplicate scans, closed sources, restarts and forged/filter/incognito identity failures. Synthetic real-extension desktop/mobile Chromium checks read nine mixed orders over three pages, 235 over three pages and the first 1,000 of 1,501 orders over five pages, including visible reader mirrors and Return. Native numbered, icon, same-filter offset and lazy-footer pagination are covered. Keyword tests exclude hidden/injected/draft text and include noted orders. Held-resource, eleven-second response, window move, remount, saved-note refresh and partial/no-retry-flood checks remain covered with zero marketplace submissions. Computer 6 was observed reading orders on v3.12.62; signed-in v3.12.63 five-page completion remains pending.
+Core/background tests cover first-five-page completion without a sixth-page read, keyword/deduplication/cancellation rules, safe review links, saved reader ownership, response reuse and incomplete evidence. Reader-view regressions cover mirrored/retained results, Return without duplicate scans, closed sources, restarts and forged/filter/incognito identity failures. Synthetic real-extension desktop/mobile Chromium checks read nine mixed orders over three pages, 235 over three pages and the first 1,000 of 1,501 orders over five pages, including visible reader mirrors and Return. Native numbered, icon, same-filter offset and lazy-footer pagination are covered. Keyword tests exclude hidden/injected/draft text and include noted orders. Held-resource, eleven-second response, window move, remount, saved-note refresh and partial/no-retry-flood checks remain covered with zero marketplace submissions. Synthetic cases also cover saved notes beside the matching link, full versus partial or pending refunds, scrolling and keyboard focus during updates. Computer 6 was observed reading orders on v3.12.62; signed-in v3.12.63 five-page completion remains pending.
 
 
 <a id="offer-review"></a>

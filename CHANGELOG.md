@@ -1,5 +1,12 @@
 # GLDN Ops Changelog
 
+## v3.12.67 - 2026-12-10
+
+- Show the saved eBay note next to each Add Tracking, Check and Refunded order link, with separate missing and unreadable states.
+- Exclude confirmed full refunds from Add Tracking and the note-free backlog, even when the order details still offer Add tracking. Preserve partial and pending refunds and independent Check results.
+- Keep expanded results, scroll position and focused links stable during progress updates, including older orders arriving above the current row.
+- Isolated browser and automated tests only. No marketplace writes or signed-in live validation claimed.
+
 ## v3.12.66 - 2026-12-10
 
 - Continue feedback pagination past eBay's blank placeholder rows and unrecognized icons. Show skipped entries separately and calculate percentages only from verified ratings.

@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
 Last updated: 2026-12-10
-Current local manifest: 3.12.66
+Current local manifest: 3.12.67
+
+v3.12.67 (E-17, PARTIAL): Add Tracking, Check and Refunded show saved notes beside the matching order, distinguishing unavailable text from no saved note. Full refunds leave tracking and note-free placement; partial and pending refunds remain eligible. Isolated desktop/mobile Chromium checks cover scroll anchors, focus, exact-order note lookup, plain text, edits and refunds. Signed-in Profile 2 and video proof remain outstanding.
 
 v3.12.66 (E-16/E-17, PARTIAL): eBay's live Left for others view showed blank rating containers with placeholder comments. The five-page regression models the uneven ranges, placeholder rows and a late neutral; only rated rows enter percentages. Isolated browser checks cover collapsed fee notes, omitted delivery promotions and retained Orders tabs switching to a different filter. No signed-in end-to-end extension result or formal proof video is claimed.
 

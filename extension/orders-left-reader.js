@@ -45,28 +45,55 @@
     const find=pattern=>values[headers.findIndex(value=>pattern.test(value))]||null;
     cache?.cells.set(row,find);return find;
   }
+  const noteSelector='[data-testid="order-note"],.order-note,.orderNote,.private-note';
+  function noteText(node){
+    const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),parts=[];
+    while(walker.nextNode()){
+      const parent=walker.currentNode.parentElement;
+      if(visible(parent)&&!parent.closest('button,[role="button"],[role="menuitem"],textarea,input,[contenteditable="true"],script,style,svg')&&
+        !/^(?:edit|delete|add|view)(?: (?:a|an|private|order))* note$|^(?:edit|delete)$/i.test(text(parent.closest('a'))))parts.push(walker.currentNode.textContent);
+    }
+    return C.text(parts.join(' ')).replace(/^(?:my|private|order) note\b\s*:?\s*|^notes?\s*:\s*/i,'');
+  }
   function note(row){
     const labels=controls(row).map(signal);
-    if(labels.some(value=>/^(?:edit|view)(?: (?:a|the|your|private|order))* note(?: for (?:this )?order)?$|^(?:note added|has note)$/i.test(value)))return 'present';
-    const candidate=cells(row)(/^(?:private |order |my )?notes?$/i)||all('[data-testid="order-note"],.order-note,.orderNote,.private-note',row)[0];
-    const cell=visible(candidate)?candidate:null;
-    if(cell){
-      if(all('textarea,input,[contenteditable="true"]',cell).length)return 'unknown';
-      const content=text(cell).replace(/^(?:my |order |private )?notes?\s*:?\s*/i,'').replace(/\b(?:edit|delete|add(?: (?:a|an|private|order))* note)\b/gi,'').trim();
-      if(content&&!/^(?:no notes?|--|-)$/i.test(content))return 'present';
-      if(!all('textarea,input',cell).length)return 'none';
+    const edit=labels.some(value=>/^(?:edit|view)(?: (?:a|the|your|private|order))* note(?: for (?:this )?order)?$|^(?:note added|has note)$/i.test(value));
+    let cell=cells(row)(/^(?:private |order |my )?notes?$/i)||all(noteSelector,row)[0];
+    if(!visible(cell)&&/\bmy note\b/i.test(text(row))){
+      // Only climb within this order and never copy the rest of the order card.
+      const marker=all('span,div,dt,dd,p,b,strong,h2,h3,h4,td',row).find(el=>/^my note(?:\s*:|$)/i.test(C.text(el.firstChild?.nodeValue))||/^my note\s*:?$/i.test(text(el)));
+      let box=marker;
+      for(let depth=0;box&&box!==row&&depth<5;depth++,box=box.parentElement){
+        if(!/^my note/i.test(text(box))||text(box).length>340||box.querySelector('a[href*="/ord/details"],a[href*="/itm/"],table,dl'))break;
+        if(noteText(box)){cell=box;break;}
+      }
     }
-    if(labels.some(value=>/^add(?: (?:a|an|private|order))* note(?: (?:to|for) (?:this )?order)?$/i.test(value)))return 'none';
-    return 'unknown';
+    if(visible(cell)){
+      if(all('textarea,input,[contenteditable="true"]',cell).length)return {note:'unknown'};
+      const content=noteText(cell);
+      if(content&&!/^(?:no notes?|--|-|add(?: (?:a|an|private|order))* note)$/i.test(content))return {note:'present',noteText:content};
+      if(!edit)return {note:'none'};
+    }
+    if(edit)return {note:'present'};
+    if(labels.some(value=>/^add(?: (?:a|an|private|order))* note(?: (?:to|for) (?:this )?order)?$/i.test(value)))return {note:'none'};
+    return {note:'unknown'};
   }
-  function canceled(row){
+  function status(row){
     const candidate=cells(row)(/^(?:order )?status$/i)||all('[data-testid="order-status"],.order-status,.orderStatus',row)[0];
     const cell=visible(candidate)?candidate:null;
-    const statuses=cell?[text(cell)]:all('h1,h2,h3,h4,[role="heading"]',row).map(text);
-    if(cell&&/\bcancel(?:l)?ed\b/i.test(text(cell)))return true;
-    if(statuses.some(value=>/^(?:order )?cancel(?:l)?ed(?:\s*[-:.!]|\s+(?:on|by|at)\b|\s*$)|^this order (?:was|has been) cancel(?:l)?ed\b/i.test(value)))return true;
-    if(statuses.some(value=>/^(?:awaiting|shipped|delivered|paid|payment|completed|ready to ship|on hold|refund|return)/i.test(value)))return false;
-    return null;
+    const headings=cell?[]:all('h1,h2,h3,h4,[role="heading"]',row).filter(el=>!el.closest(noteSelector+',a,button,[contenteditable="true"]'));
+    const statuses=cell?[text(cell)]:headings.map(text);
+    const actions=cells(row)(/^actions$/i);
+    if(!cell&&visible(actions))statuses.push(C.text(actions.innerText.split('\n')[0]));
+    const canceled=cell&&/\bcancel(?:l)?ed\b/i.test(text(cell))||statuses.some(value=>/^(?:order )?cancel(?:l)?ed(?:\s*[-:.!]|\s+(?:on|by|at)\b|\s*$)|^this order (?:was|has been) cancel(?:l)?ed\b/i.test(value));
+    const partial=statuses.some(value=>/^(?:partially refunded|partial refund|refund pending|refund processing|pending refund)\b/i.test(value));
+    const full=statuses.some(value=>/^(?:fully refunded|refunded in full|full refund (?:issued|completed)|refunded)(?:[.!]|\s+on .+)?$/i.test(value));
+    const confirmed=row===document.body&&/issued a full refund/i.test(text(row))&&all('p,span,div',row).some(el=>el.childElementCount<=1&&!el.closest(noteSelector+',textarea,[contenteditable="true"]')&&/^you (?:have )?issued a full refund to the buyer[.!]?$/i.test(text(el))&&!/^my note\b/i.test(text(el.parentElement)));
+    // Shipped and Delivered remain visible in eBay's timeline after a full refund.
+    const explicit=statuses.some(value=>/^(?:awaiting shipment|ready to ship)$/i.test(value));
+    const refunded=partial?false:full||confirmed?true:explicit?false:null;
+    const known=refunded!==null||statuses.some(value=>/^(?:awaiting|shipped|delivered|paid|payment|completed|ready to ship|on hold|refund|return)/i.test(value));
+    return {canceled:canceled?true:known?false:null,refunded};
   }
   function labeled(root,names){
     for(const el of all('dt,span,div,th,label',root)){
@@ -123,7 +150,7 @@
     for(const {anchor,parsed} of links){
       if(!visible(anchor))continue;
       const row=container(anchor,parsed.id,ancestry);if(!row){unknownIds++;continue;}
-      let values=rowValues.get(row);if(!values){values={date:orderDate(row),note:note(row),canceled:canceled(row),keywords:keywords(row)};rowValues.set(row,values);}
+      let values=rowValues.get(row);if(!values){values={date:orderDate(row),...note(row),...status(row),keywords:keywords(row)};rowValues.set(row,values);}
       rows.set(parsed.id,{id:parsed.id,url:parsed.url,...values,keywords:[...new Set([...(rows.get(parsed.id)?.keywords||[]),...values.keywords])]});
     }
     const body=text(document.body),match=body.match(/\b(?:Results?|Orders?)\s*:?\s*([\d,]+)\s*[-\u2013]\s*([\d,]+)\s+(?:of|out of)\s+([\d,]+)/i);
@@ -136,23 +163,12 @@
   }
   function detail(id,openMenu){
     const parsed=C.orderUrl(location.href);if(!parsed||parsed.id!==id)throw Error('The order detail reader changed to a different order.');guard();
-    let saved='unknown';
-    for(const marker of all('span,div,dt,dd,p,h2,h3'))if(/^my note\s*:?$/i.test(text(marker))){
-      let parent=marker.parentElement;
-      for(let depth=0;parent&&depth<4;depth++,parent=parent.parentElement){
-        const edits=controls(parent).filter(el=>/^edit$/i.test(signal(el)));
-        if(edits.length===1&&text(parent).replace(/^my note\s*:?/i,'').replace(/\b(?:edit|delete)\b/gi,'').trim()){saved='present';break;}
-        if(edits.length>1)break;
-      }
-    }
-    const actions=controls(document).map(signal);
-    if(actions.some(value=>/^edit(?: order)? note$/i.test(value)))saved='present';
-    else if(saved!=='present'&&actions.some(value=>/^add(?: order)? note$/i.test(value)))saved='none';
-    if(saved==='unknown'&&openMenu){const more=controls(document).filter(el=>/^more actions$/i.test(signal(el)));if(more.length===1&&!disabled(more[0]))more[0].click();}
-    const body=text(document.body);let cancel=canceled(document.body);
+    const saved=note(document.body),evidence=status(document.body);
+    if(saved.note==='unknown'&&openMenu&&!evidence.refunded){const more=controls(document).filter(el=>/^more actions$/i.test(signal(el)));if(more.length===1&&!disabled(more[0]))more[0].click();}
+    const body=text(document.body);let cancel=evidence.canceled;
     if(/\b(?:this order (?:was|has been) cancel(?:l)?ed|you cancel(?:l)?ed this order|order cancellation (?:is )?complete)\b/i.test(body))cancel=true;
     if(cancel===null&&/\b(?:shipped on|you successfully shipped your order|awaiting shipment|buyer paid)\b/i.test(body))cancel=false;
-    return {id,url:parsed.url,account:account(),date:orderDate(document.body),note:saved,canceled:cancel};
+    return {id,url:parsed.url,account:account(),date:orderDate(document.body),...saved,canceled:cancel,refunded:evidence.refunded};
   }
   globalThis.GLDN_ORDERS_LEFT_READER=(action,args={})=>{
     cache={text:new WeakMap(),visible:new WeakMap(),cells:new WeakMap(),headers:new WeakMap()};

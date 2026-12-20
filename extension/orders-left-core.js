@@ -1,6 +1,6 @@
 (function(root,factory){const api=factory();root.GLDN_ORDERS_LEFT=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;})(globalThis,()=>{
   'use strict';
-  const PAGE_LIMIT=5,SCAN_VERSION=2,KEYWORDS=Object.freeze(['Add Tracking','Check']);
+  const PAGE_LIMIT=5,SCAN_VERSION=3,KEYWORDS=Object.freeze(['Add Tracking','Check']);
   const text=value=>String(value??'').replace(/\s+/g,' ').trim();
   const keywordMatches=value=>KEYWORDS.filter((keyword,index)=>(index===0?/\badd\s+tracking\b/i:/\bcheck\b/i).test(text(value)));
   function ordersUrl(value){
@@ -40,16 +40,30 @@
   }
   function summary(rows,now=new Date()){
     const groups=new Map(),unique=new Map(),keywordRows=new Map(KEYWORDS.map(keyword=>[keyword,[]]));let canceled=0,noted=0,unknown=0,pending=0,keywordUnknown=0;
+    const refunded=[];
     for(const row of rows||[])if(/^\d{2}-\d{5}-\d{5}$/.test(row.id||''))unique.set(row.id,row);
     for(const row of unique.values()){
       if(row.canceled===true){canceled++;continue;}
-      if(row.canceled!==false||!Array.isArray(row.keywords))keywordUnknown++;
-      else for(const keyword of KEYWORDS)if(row.keywords.includes(keyword))keywordRows.get(keyword).push({id:row.id,date:date(row.date,now),url:orderUrl(row.url)?.id===row.id?row.url:''});
-      if(row.note==='present'){noted++;continue;}
+      const full=row.refunded===true;
+      if(full||row.canceled===false&&row.keywords?.length){
+        const order={id:row.id,date:date(row.date,now),url:orderUrl(row.url)?.id===row.id?row.url:'',
+          note:row.note,noteText:row.note==='present'?text(row.noteText):'',refunded:full};
+        if(full)refunded.push(order);
+        for(const keyword of KEYWORDS){
+          if(full&&keyword==='Add Tracking')continue;
+          if(row.keywords?.includes(keyword))keywordRows.get(keyword).push(order);
+        }
+      }
+      if(row.note==='present')noted++;
+      if(full)continue;
+      if(row.canceled!==false||!Array.isArray(row.keywords)||row.refundCheckFailed)keywordUnknown++;
+      if(row.note==='present')continue;
       if(row.note!=='none'||row.canceled!==false||!date(row.date,now)){unknown++;continue;}
       pending++;groups.set(row.date,(groups.get(row.date)||0)+1);
     }
-    return {checked:unique.size,pending,canceled,noted,unknown,keywordUnknown,keywords:KEYWORDS.map(keyword=>({keyword,count:keywordRows.get(keyword).length,orders:keywordRows.get(keyword).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))})),groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,count])=>({date,count,label:`${dateLabel(date,now)} ${count} ${count===1?'order':'orders'} left`}))};
+    if(refunded.length)keywordRows.set('Refunded',refunded);
+    const keywords=[...keywordRows].map(([keyword,orders])=>({keyword,count:orders.length,orders:orders.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))}));
+    return {checked:unique.size,pending,canceled,noted,unknown,keywordUnknown,keywords,groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,count])=>({date,count,label:`${dateLabel(date,now)} ${count} ${count===1?'order':'orders'} left`}))};
   }
   function append(state,page){
     if(!page||!Array.isArray(page.rows))throw Error('The eBay order rows could not be read.');
@@ -67,7 +81,10 @@
     state.signatures.push(signature);state.pages++;
     for(const row of page.rows){
       if(!/^\d{2}-\d{5}-\d{5}$/.test(row.id||''))throw Error('An order number is missing.');
-      const previous=state.rows[row.id];state.rows[row.id]={...row,...(Array.isArray(row.keywords)?{keywords:[...new Set([...(previous?.keywords||[]),...row.keywords])]}:{})};
+      const previous=state.rows[row.id];
+      state.rows[row.id]={...row,refunded:previous?.refunded===true?true:row.refunded,
+        noteText:row.note==='present'?row.noteText||previous?.noteText:'',
+        ...(Array.isArray(row.keywords)?{keywords:[...new Set([...(previous?.keywords||[]),...row.keywords])]}:{})};
     }
     state.account ||= page.account;
     return state;

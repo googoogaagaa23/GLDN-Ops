@@ -161,17 +161,32 @@
       while(true){
         await check(state);
         C.append(state,page);state.message='Reading order notes';state.updatedAt=Date.now();await save(state);
-        for(const row of page.rows){
-          if(row.canceled===true||row.canceled===false&&(row.note==='present'||row.note==='none'&&row.date))continue;
+        for(const entry of page.rows){
+          const row=state.rows[entry.id];
+          if(row.canceled===true)continue;
+          const checkRefund=row.refunded==null&&row.keywords?.includes('Add Tracking');
+          const needText=(row.refunded||row.keywords?.length)&&row.note==='present'&&!row.noteText;
+          const needNote=row.note==='unknown'||!row.refunded&&(row.canceled!==false||row.note==='none'&&!row.date);
+          if(!checkRefund&&!needText&&!needNote)continue;
           try{
             const parsed=C.orderUrl(row.url);if(!parsed||parsed.id!==row.id)throw Error('The order detail link could not be verified.');
             const progress=C.summary(Object.values(state.rows));
             state.message=`Checking notes: ${progress.checked-progress.unknown} of ${progress.checked}`;
             state.updatedAt=Date.now();await save(state);
             const detailId=await worker(state,'detail',parsed.url);
-            const detail=await settled(state,detailId,'detail',{id:row.id,openMenu:true},value=>value.note!=='unknown'||value.canceled===true);
-            state.rows[row.id]={...row,...detail};
-          }catch(e){if(!state.busy||/account changed|filters changed|sign-in|verification/i.test(e.message))throw e;state.readErrors=(state.readErrors||0)+1;}
+            const detail=await settled(state,detailId,'detail',{id:row.id,openMenu:row.note==='unknown'},
+              value=>value.refunded===true||value.canceled===true||
+                (!checkRefund||value.canceled===false)&&(value.note!=='unknown'||!needNote&&value.canceled===false));
+            if(detail.id!==row.id)throw Error('The order detail reader changed to a different order.');
+            state.rows[row.id]={...row,refunded:row.refunded===true||detail.refunded===true,
+              canceled:detail.canceled??row.canceled,date:row.date||detail.date,
+              note:detail.note==='present'||row.note==='present'?'present':detail.note==='none'?'none':row.note,
+              noteText:detail.noteText||row.noteText};
+          }catch(e){
+            if(!state.busy||/account changed|filters changed|sign-in|verification|different order/i.test(e.message))throw e;
+            if(checkRefund)row.refundCheckFailed=true;
+            state.readErrors=(state.readErrors||0)+1;
+          }
           state.updatedAt=Date.now();await save(state);
         }
         if(!page.terminal&&!page.hasNext&&state.pages<state.pageLimit){
@@ -241,7 +256,9 @@
         if(page.range&&state.total!==null&&page.range.total!==state.total)return start(tab);
         for(const row of page.rows){
           const old=state.rows[row.id];if(!old){if(state.limited)continue;return start(tab);}
-          state.rows[row.id]={...old,...(row.note!=='unknown'?{note:row.note}:{}),...(row.canceled!==null?{canceled:row.canceled}:{}),...(row.date?{date:row.date}:{}),...(Array.isArray(row.keywords)?{keywords:row.keywords}:{})};
+          state.rows[row.id]={...old,note:row.note==='unknown'?old.note:row.note,
+            noteText:row.note==='none'?'':row.noteText||old.noteText,refunded:row.refunded===true||old.refunded===true,
+            canceled:row.canceled??old.canceled,date:row.date||old.date,keywords:row.keywords??old.keywords};
         }
         state.updatedAt=Date.now();await save(state);return view(state);
       }
