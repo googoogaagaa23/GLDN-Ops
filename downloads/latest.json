@@ -1,10 +1,10 @@
 {
     "schemaVersion":  1,
     "channel":  "stable",
-    "version":  "3.12.68",
-    "publishedAt":  "2026-12-20T03:53:46.1507593Z",
-    "url":  "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/downloads/GLDN-Ops-extension-v3.12.68.zip",
-    "sha256":  "870B00A20899097167CD43E4610142B3E115630139919EB96335DD42AC023DE0",
+    "version":  "3.12.69",
+    "publishedAt":  "2026-12-22T02:15:31.6663878Z",
+    "url":  "https://raw.githubusercontent.com/googoogaagaa23/GLDN-Ops/main/downloads/GLDN-Ops-extension-v3.12.69.zip",
+    "sha256":  "1243DAD1249CF5DD8F3357EB9331D7825FB44273069FDC2B83CA1A5F550E7E4D",
     "minimumUpdaterVersion":  "1.0.0",
-    "notesUrl":  "https://github.com/googoogaagaa23/GLDN-Ops/blob/main/releases/v3.12.68.md"
+    "notesUrl":  "https://github.com/googoogaagaa23/GLDN-Ops/blob/main/releases/v3.12.69.md"
 }
