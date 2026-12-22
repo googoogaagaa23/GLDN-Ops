@@ -8,7 +8,7 @@ function harness(options={}){
   const chrome={runtime:{id:'gldn',onMessage:{addListener:fn=>listener=fn}},storage:{session:{
     get:async key=>({[key]:structuredClone(store[key])}),set:async value=>{writes.push(structuredClone(value));Object.assign(store,structuredClone(value));},remove:async keys=>{for(const key of Array.isArray(keys)?keys:[keys])delete store[key];}}},
     tabs:{get:async id=>{if(!tabs.has(id))throw Error('Tab closed');options.onGet?.(tabs.get(id),tabs,store);return tabs.get(id);},
-      create:async options=>{const tab={id:next++,status:'complete',...options};tabs.set(tab.id,tab);calls.push(['create',structuredClone(options)]);return tab;},
+      create:async options=>{while(tabs.has(next))next++;const tab={id:next++,status:'complete',...options};tabs.set(tab.id,tab);calls.push(['create',structuredClone(options)]);return tab;},
       update:async(id,value)=>{Object.assign(tabs.get(id),value);options.onUpdate?.(tabs.get(id),tabs,store);calls.push(['update',id,structuredClone(value)]);return tabs.get(id);},
       reload:async id=>{tabs.get(id).discarded=false;calls.push(['reload',id]);},
       remove:async id=>{tabs.delete(id);calls.push(['remove',id]);},onRemoved:{addListener:()=>{}}},
@@ -219,6 +219,51 @@ function readerFixture({active=true,incognito=false}={}){
   return {...h,readerSender:{id:'gldn',frameId:0,tab}};
 }
 
+function detailOnOrders(){
+  const h=readerFixture(),state=h.store['gldnOrdersLeft:2'];
+  delete h.store['gldnOrdersLeftView:3'];
+  state.index=null;state.detail=3;state.complete=false;
+  h.store['gldnOrdersLeftWorker:3'].kind='detail';
+  h.readerSender.tab.active=true;
+  return h;
+}
+
+test('returning from a detail helper to Orders starts clean, without mirroring the old count',async()=>{
+  const h=detailOnOrders(),sender=h.readerSender;
+  h.store['gldnOrdersLeft:3']={...h.store['gldnOrdersLeft:2'],owner:3,detail:null};
+  assert.equal((await h.send('reader-return',sender)).ok,false);
+  const result=await h.send('eligible',sender);
+  assert.equal(result.ok,true,result.error);assert.equal(result.result.eligible,true);
+  assert.equal(result.result.state,undefined);assert.equal((await h.send('status',sender)).result,null);
+  assert.equal(h.store['gldnOrdersLeft:2'].detail,null);
+  assert.equal(h.store['gldnOrdersLeftWorker:3'],undefined);
+  assert.equal(h.calls.length,0);
+});
+
+test('a hidden detail redirect cannot start a scan or be closed as an order detail on recount',async()=>{
+  const h=detailOnOrders(),sender=h.readerSender;sender.tab.active=false;
+  const result=await h.send('eligible',sender);
+  assert.equal(result.ok,true,result.error);assert.equal(result.result.detached,true);
+  assert.equal((await h.send('start',sender)).ok,false);
+  await h.send('start');await h.finish();
+  assert.ok(h.tabs.has(3));assert.equal(h.calls.some(c=>c[0]==='remove'&&c[1]===3),false);
+  assert.equal((await h.send('eligible',sender)).result.detached,true);
+  sender.tab.active=true;
+  assert.equal((await h.send('eligible',sender)).result.eligible,true);
+  assert.equal(h.store['gldnOrdersLeftView:3'],undefined);
+});
+
+test('detail recovery refuses wrong run, wrong tab, conflicting view and incognito markers',async()=>{
+  for(const change of [h=>{h.store['gldnOrdersLeftWorker:3'].run='other';},
+    h=>{h.store['gldnOrdersLeft:2'].detail=4;},h=>{h.store['gldnOrdersLeftView:3']={owner:2,kind:'index'};},
+    h=>{h.readerSender.tab.incognito=true;}]){
+    const h=detailOnOrders();change(h);
+    assert.equal((await h.send('eligible',h.readerSender)).ok,false);
+    assert.equal((await h.send('start',h.readerSender)).ok,false);
+    assert.ok(h.store['gldnOrdersLeftWorker:3']);assert.equal(h.calls.length,0);
+  }
+});
+
 test('reader tabs mirror existing results and return to their verified source without starting scans',async()=>{
   const h=readerFixture();const context=await h.send('eligible',h.readerSender);
   assert.equal(context.ok,true);assert.equal(context.result.eligible,false);assert.equal(context.result.reader,true);assert.equal(context.result.state.summary.pending,1);
@@ -234,7 +279,9 @@ test('completed active readers keep a results view after the working marker has 
 });
 
 test('a closed source releases an orphaned reader instead of hiding its panel forever',async()=>{
-  const h=readerFixture();h.tabs.delete(2);const context=await h.send('eligible',h.readerSender);
+  const h=readerFixture();h.tabs.delete(2);
+  assert.equal((await h.send('eligible',h.readerSender)).result.detached,true);
+  h.readerSender.tab.active=true;const context=await h.send('eligible',h.readerSender);
   assert.equal(context.result.eligible,true);assert.equal(context.result.reader,false);
   assert.equal(h.store['gldnOrdersLeftWorker:3'],undefined);assert.equal(h.store['gldnOrdersLeftView:3'],undefined);
 });

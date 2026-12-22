@@ -186,6 +186,28 @@ function detailHTML(value){
       assert.equal(await panel.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
       const info=await worker.evaluate(()=>globalThis.created);assert.equal(info.length,2);assert.ok(info.every(tab=>tab.active===false&&Number.isInteger(tab.openerTabId)&&Number.isInteger(tab.windowId)));
       await source.screenshot({path:path.join(output,viewport.width===390?'mobile.png':'desktop.png'),fullPage:true});
+      // Recreate an interrupted detail read whose tab has returned to the Orders list.
+      const returned=await context.newPage();
+      await returned.goto('about:blank#returned-detail');
+      const beforeDetach=await worker.evaluate(async value=>{
+        const tabs=await chrome.tabs.query({});
+        const owner=tabs.find(t=>t.url===value).id,detail=tabs.find(t=>t.url==='about:blank#returned-detail').id;
+        const key='gldnOrdersLeft:'+owner,stored=(await chrome.storage.session.get(key))[key];
+        await chrome.storage.session.set({[key]:{...stored,detail},['gldnOrdersLeftWorker:'+detail]:{owner,run:stored.run,kind:'detail'}});
+        return globalThis.created.length;
+      },url);
+      await source.bringToFront();
+      await returned.goto(url.replace('offset=4','scenario=empty'));
+      await returned.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.style.display==='none',null,{timeout:10000});
+      assert.equal(await worker.evaluate(()=>globalThis.created.length),beforeDetach);
+      await returned.bringToFront();
+      await returned.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',null,{timeout:15000});
+      assert.equal(await returned.locator('#gldn-orders-left').getAttribute('data-pending'),'0');
+      assert.equal(await returned.locator('#gldn-orders-left .status.error').count(),0);
+      assert.equal(await worker.evaluate(()=>globalThis.created.length),beforeDetach+1);
+      assert.equal(await panel.getAttribute('data-pending'),'5');
+      await returned.close();await source.bringToFront();
+      console.log(JSON.stringify({viewport,detailReturnedToOrders:true,hiddenScanBlocked:true,originalCountUnchanged:true}));
       await source.locator('[data-order="'+number(5)+'"] .order-note').evaluate(el=>el.textContent='Saved after placing');
       await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.pending==='4',{},{timeout:15000});
       assert.equal(await panel.locator('[data-order-id="'+number(5)+'"] .saved-note').textContent(),'Saved after placing');

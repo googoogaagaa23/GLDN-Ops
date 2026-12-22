@@ -1,5 +1,10 @@
 # GLDN Ops Changelog
 
+## v3.12.69 - 2026-12-21
+
+- Recover an order detail reader that returns to the Orders list instead of rejecting it as an invalid list reader. A selected tab gets a fresh count without inheriting old results.
+- Leave hidden redirects idle, and keep recounts from reusing or closing a returned Orders tab. Preserve run, tab and profile checks.
+
 ## v3.12.68 - 2026-12-10
 
 - Wait for saved note text separately from refund status and Edit/View note controls. Recheck only unresolved note links once, including refunded orders.

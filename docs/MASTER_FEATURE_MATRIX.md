@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
-Last updated: 2026-12-10
-Current local manifest: 3.12.68
+Last updated: 2026-12-21
+Current local manifest: 3.12.69
+
+v3.12.69 (E-17, PARTIAL): An order-detail reader returning to Orders stays idle until selected, then starts with fresh results. Tests cover redirects, retained tabs, wrong runs and cross-profile rejection. Isolated Chromium coverage only; no signed-in verification or proof video claimed.
 
 v3.12.68 (E-17, PARTIAL): Refund and note reads are independent. Wait for delayed saved text, preserve evidence across repeated items, reveal lazy content in the inactive reader and retry unresolved notes once. Automated cases cover delayed, continued, unreadable and absent notes. No signed-in verification of the reported orders or proof video is claimed.
 

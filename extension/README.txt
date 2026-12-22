@@ -1,4 +1,8 @@
-GLDN Ops v3.12.68
+GLDN Ops v3.12.69
+
+v3.12.69 Orders tab recovery:
+- A detail reader that returns to Orders starts fresh when selected. Hidden redirects do not launch additional scans.
+- Refresh open Orders tabs after updating. Use Recount on the original tab if its scan was interrupted.
 
 v3.12.68 Saved notes on refunded orders:
 - A full refund no longer stops the note lookup. The reader waits for My note and retries missing text once after the page scan.

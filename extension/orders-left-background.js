@@ -39,29 +39,41 @@
     if((await chrome.storage.session.get(marker(tab.id)))[marker(tab.id)]||(await chrome.storage.session.get(viewKey(tab.id)))[viewKey(tab.id)])throw Error('A background reader cannot start another count.');
     return tab;
   }
+  async function releaseReader(tab,allowDetach){
+    if(!allowDetach)throw Error('This tab is no longer showing the original reader. Return to the original Orders tab instead.');
+    if(!tab.active)return {detached:true};
+    await chrome.storage.session.remove([marker(tab.id),viewKey(tab.id),key(tab.id)]);
+    return null;
+  }
   async function readerView(sender,allowDetach=false){
     const tab=await senderTab(sender),active=(await chrome.storage.session.get(marker(tab.id)))[marker(tab.id)],saved=(await chrome.storage.session.get(viewKey(tab.id)))[viewKey(tab.id)],proof=saved||active;
     if(!proof)return null;
-    if(!Number.isInteger(proof.owner)||proof.owner===tab.id||proof.kind!=='index')throw Error('The saved order-reader identity is invalid.');
+    if(!Number.isInteger(proof.owner)||proof.owner===tab.id)throw Error('The saved order-reader identity is invalid.');
+    if(saved?.kind==='released'&&!active)return releaseReader(tab,allowDetach);
+    // An order-details helper can land back on the list (Back, Orders link, or eBay redirect).
+    // It must never mirror another tab's orders, even when both have identical filters.
+    const detail=!saved&&active?.kind==='detail'&&typeof active.run==='string'&&active.run.length>0;
+    if(!detail&&proof.kind!=='index')throw Error('The saved order-reader identity is invalid.');
     let owner;
     try{owner=await chrome.tabs.get(proof.owner);}catch{
-      await chrome.storage.session.remove([marker(tab.id),viewKey(tab.id)]);return null;
+      return releaseReader(tab,allowDetach);
     }
     const state=tasks.get(owner.id)||(await chrome.storage.session.get(key(owner.id)))[key(owner.id)];
     if(Boolean(tab.incognito)!==Boolean(owner.incognito)||state&&Boolean(tab.incognito)!==Boolean(state.incognito))throw Error('The order reader changed browser profiles.');
-    if(active&&(active.owner!==owner.id||active.kind!=='index'||state&&(active.run!==state.run||state.index!==tab.id)))throw Error('The saved order-reader identity no longer matches this count.');
-    if(!state||C.scope(owner.url)!==state.scope||C.scope(tab.url)!==state.scope||saved&&saved.scope!==state.scope){
+    if(state&&state.owner!==owner.id||active&&(active.owner!==owner.id||active.kind!==proof.kind||state&&(active.run!==state.run||state[proof.kind]!==tab.id)))throw Error('The saved order-reader identity no longer matches this count.');
+    if(detail||!state||C.scope(owner.url)!==state.scope||C.scope(tab.url)!==state.scope||saved&&saved.scope!==state.scope){
       // A retained reader can become a normal Orders tab after the operator changes filters.
       // Never launch another scan from a hidden worker or carry over the previous results.
-      if(!allowDetach)throw Error('The original Orders filters changed.');
-      if(!tab.active)return {detached:true};
-      if(active&&state&&tasks.get(owner.id)===state){
-        state.index=null;state.busy=false;state.complete=false;
-        state.message='Partial read';state.error='The reader filters changed. Recount to refresh these orders.';
+      if(!allowDetach||!tab.active)return releaseReader(tab,allowDetach);
+      if(active&&state){
+        state[proof.kind]=null;
+        if(state.busy){
+          state.busy=false;state.complete=false;state.message='Partial read';
+          state.error=detail?'The detail tab returned to Orders. Recount to finish.':'The reader filters changed. Recount to refresh these orders.';
+        }
         await save(state);
       }
-      await chrome.storage.session.remove([marker(tab.id),viewKey(tab.id),key(tab.id)]);
-      return null;
+      return releaseReader(tab,allowDetach);
     }
     if(!saved)await chrome.storage.session.set({[viewKey(tab.id)]:{owner:owner.id,kind:'index',scope:state.scope}});
     if(state.busy&&!tasks.has(owner.id)){state.busy=false;state.complete=false;state.message='Partial read';state.error='The background reader restarted. Return to Orders and Recount to finish.';await save(state);}
@@ -85,8 +97,17 @@
   }
   async function cleanup(state){
     for(const id of [state.index,state.detail].filter(Number.isInteger)){
-      try{const tab=await owned(state,id);if(!tab.active&&(id!==state.index||C.scope(tab.url)===state.scope))await chrome.tabs.remove(id);}catch{}
-      await chrome.storage.session.remove(marker(id));
+      try{
+        const tab=await owned(state,id);
+        const url=tab.pendingUrl||tab.url;
+        if(id===state.detail&&C.ordersUrl(url)){
+          // Keep a returned tab dormant until selected, even after its old scan is gone.
+          await chrome.storage.session.set({[viewKey(id)]:{owner:state.owner,kind:'released'}});
+        }else if(!tab.active&&(id===state.index?C.scope(url)===state.scope:C.orderUrl(url))){
+          await chrome.tabs.remove(id);
+        }
+        await chrome.storage.session.remove(marker(id));
+      }catch{}
     }
     state.index=null;state.detail=null;
   }
@@ -100,7 +121,11 @@
   async function worker(state,kind,url){
     await check(state);
     const old=state[kind];
-    if(old){await owned(state,old);await chrome.tabs.update(old,{url,active:false});return old;}
+    if(old){
+      const tab=await owned(state,old);
+      if(kind==='detail'&&!C.orderUrl(tab.pendingUrl||tab.url))throw Error('The detail reader navigated away. Recount to finish.');
+      await chrome.tabs.update(old,{url,active:false});return old;
+    }
     const tab=await chrome.tabs.create({url:'about:blank',active:false,windowId:state.windowId,openerTabId:state.owner});
     state[kind]=tab.id;
     await chrome.storage.session.set({[marker(tab.id)]:{owner:state.owner,run:state.run,kind}});await save(state);

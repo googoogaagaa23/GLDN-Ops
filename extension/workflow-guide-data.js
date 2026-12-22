@@ -1,5 +1,5 @@
 globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
-  "version": "3.12.68",
+  "version": "3.12.69",
   "updated": "2026-12-10",
   "safetyRule": "Final marketplace actions require explicit action-time approval. GLDN Ops must stop before eBay Continue, eBay Save, final listing Submit, purchase, or any equivalent irreversible action unless the operator approves that exact action.",
   "statusDefinitions": {
@@ -73,7 +73,7 @@ globalThis.GLDN_WORKFLOW_GUIDE_CATALOG = Object.freeze({
         "Keyword matching uses visible native order text, case-insensitive phrases/whole words and one count per order. Check does not match checkbox, checkout or checked. Keyword counts are separate from note-free orders-left totals.",
         "Native numbered, icon-arrow and same-filter offset links are supported. A lazy footer can be revealed once in the owned reader; the visible Orders page is never scrolled by that recovery.",
         "Switching tabs or moving the source or reader between windows in the same browser profile does not stop the saved run. Stable order rows can be read while other page resources load.",
-        "A remounted summary reconnects to its active read. Discarded readers reload once. If the browser freezes a reader, use Open reader to let it resume.",
+        "If a detail reader returns to the Orders list, select that tab to start a fresh count. The original scan may need Recount. A remounted summary reconnects to its active read. Discarded readers reload once. If the browser freezes a reader, use Open reader to let it resume.",
         "Slow browser responses have a thirty-second allowance. A pending request is reused rather than repeatedly queued. Partial failures wait for an explicit Recount instead of automatically restarting.",
         "Missing note/status/date/keyword evidence, changed totals, repeated/skipped pages, unknown navigation or a background restart keeps the result partial. Older scans are recounted for the new scope.",
         "The weekday comes from the actual order date and year. Prior-year groups include the year explicitly.",
