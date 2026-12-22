@@ -1,5 +1,10 @@
 # GLDN Ops Changelog
 
+## v3.12.70 - 2026-12-21
+
+- Keep the first-five-page Orders count moving when a pagination link would change the current filters. Use only the original Orders URL and the displayed results range to advance the reader.
+- Keep results partial if the next range, filters, seller or reported total do not match.
+
 ## v3.12.69 - 2026-12-21
 
 - Recover an order detail reader that returns to the Orders list instead of rejecting it as an invalid list reader. A selected tab gets a fresh count without inheriting old results.

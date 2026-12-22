@@ -199,6 +199,25 @@
     }
     state.updatedAt=Date.now();await save(state);
   }
+  async function turnPage(state,id,page,action){
+    await check(state);
+    await owned(state,id);
+    const result=await read(id,action,{scope:state.scope,range:page.range});
+    const forward=action==='next',before=JSON.stringify(page);
+    if(result.useOffset){
+      const url=C.offsetUrl(state.url,page.range,forward);
+      if(!url||C.scope(url)!==state.scope)throw Error('Cannot verify the next order range under the original filters.');
+      await check(state);
+      const tab=await owned(state,id);
+      if(state.index!==id||C.scope(tab.pendingUrl||tab.url)!==state.scope)throw Error('The reader order filters changed.');
+      await chrome.tabs.update(id,{url,active:false});
+    }
+    return settled(state,id,'read',{},value=>{
+      if(JSON.stringify(value)===before)return false;
+      if(result.useOffset)return value.range?.start===(forward?page.range.end+1:1);
+      return !forward||!value.range||value.range.start===state.through+1;
+    });
+  }
   async function pump(state){
     try{
       await check(state);
@@ -216,8 +235,7 @@
           page=await settled(state,id,'read',{},value=>value.first||value.canFirst||value.canPrevious,10000);continue;
         }
         if(!action)throw Error('Go to page one in eBay, then recount to include earlier pages.');
-        const old=JSON.stringify(page);await read(id,action);
-        page=await settled(state,id,'read',{},next=>JSON.stringify(next)!==old);
+        page=await turnPage(state,id,page,action);
       }
       while(true){
         await check(state);
@@ -246,9 +264,7 @@
         }
         if(!page.hasNext)throw Error('The last order page could not be verified. This count is partial.');
         if(state.pages>=500||Object.keys(state.rows).length>=25000)throw Error('The read limit was reached; the count remains partial. Narrow the eBay period and recount.');
-        const previous=JSON.stringify(page),through=state.through;
-        await read(id,'next');
-        page=await settled(state,id,'read',{},value=>JSON.stringify(value)!==previous&&(!value.range||value.range.start===through+1));
+        page=await turnPage(state,id,page,'next');
       }
     }catch(e){state.complete=false;state.error=e.message;state.message=state.busy?'Partial read':'Stopped';}
     finally{

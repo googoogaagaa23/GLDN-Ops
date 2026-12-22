@@ -192,6 +192,43 @@ test('five-page scans stop at page five, keep keyword matches on noted orders an
   h.snapshot.rows[0].id='01-00001-00006';await h.send('visible');assert.equal(h.calls.filter(call=>call[0]==='create').length,1);
 });
 
+test('a conflicting pager uses only the source filters in the existing Orders reader through page five',async()=>{
+  const h=harness({onScript:(r,tabs,store,snapshot)=>{
+    if(r.target.tabId===2||r.files)return;
+    const action=r.args[0],tab=tabs.get(r.target.tabId);
+    const offset=Number(new URL(tab.url).searchParams.get('offset'));
+    if(action==='next')return [{result:{ok:true,data:{useOffset:true,url:'https://evil.test/'}}}];
+    if(action==='read')return [{result:{ok:true,data:{...snapshot,range:{start:offset+1,end:offset+200,total:1501},
+      rows:Array.from({length:200},(_,i)=>({...snapshot.rows[0],id:'01-00001-'+String(offset+i+1).padStart(5,'0')})),
+      first:!offset,terminal:false,hasNext:true}}}];
+  }});
+  const original=h.sender.tab.url+='&period=90_DAYS&search=red%20blue&sort=-timePaid';
+  await h.send('start');const result=await h.finish();
+  assert.equal(result.complete,true,result.error);assert.equal(result.pages,5);assert.equal(result.summary.checked,1000);
+  assert.equal(h.sender.tab.url,original);
+  const changes=h.calls.filter(([op])=>op==='update');
+  assert.deepEqual(changes.map(([,id,{url,active}])=>[id,C.scope(url),active]),Array(5).fill([3,C.scope(original),false]));
+  assert.deepEqual(changes.map(([,id,{url}])=>Number(new URL(url).searchParams.get('offset'))),[0,200,400,600,800]);
+});
+
+test('a fallback never accepts a redirected filter or a different seller',async()=>{
+  for(const changed of ['filter','seller','total']){
+    const h=harness({onUpdate:tab=>{
+      if(changed==='filter'&&tab.url.includes('offset='))tab.url+='&period=30_DAYS';
+    },onScript:(r,tabs,store,snapshot)=>{
+      if(r.target.tabId===2||r.files)return;
+      if(r.args[0]==='next')return [{result:{ok:true,data:{useOffset:true}}}];
+      const next=tabs.get(r.target.tabId).url.includes('offset=');
+      return [{result:{ok:true,data:{...snapshot,terminal:next,hasNext:!next,
+        account:next&&changed==='seller'?'another-seller':'seller',
+        range:next?{start:2,end:2,total:changed==='total'?3:2}:{start:1,end:1,total:2}}}}];
+    }});
+    await h.send('start');const result=await h.finish();
+    assert.equal(result.complete,false);assert.equal(result.pages,1);
+    assert.match(result.error,/navigated away|account changed|total changed/);
+  }
+});
+
 test('missing keyword evidence cannot falsely report a complete scan',async()=>{
   const h=harness();delete h.snapshot.rows[0].keywords;await h.send('start');const result=await h.finish();
   assert.equal(result.complete,false);assert.equal(result.summary.keywordUnknown,1);assert.match(result.error,/keyword\/status/);

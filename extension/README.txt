@@ -1,4 +1,8 @@
-GLDN Ops v3.12.69
+GLDN Ops v3.12.70
+
+v3.12.70 Orders pagination:
+- When eBay's next link conflicts with your filters, the reader requests the next range using the original Orders filters.
+- Refresh Orders after updating. Recount restarts an interrupted scan.
 
 v3.12.69 Orders tab recovery:
 - A detail reader that returns to Orders starts fresh when selected. Hidden redirects do not launch additional scans.

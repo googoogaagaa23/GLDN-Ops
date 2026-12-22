@@ -77,6 +77,18 @@ test('orders scope preserves filters and rejects lookalike hosts or order-detail
   assert.equal(C.orderUrl('https://www.ebay.com/mesh/ord/details?orderId=01-00001-00001').id,'01-00001-00001');
   assert.equal(C.orderUrl('https://evil.test/mesh/ord/details?orderId=01-00001-00001'),null);
 });
+test('range navigation preserves search, all filters and sort, including a short last page',()=>{
+  const url='https://www.ebay.com/sh/ord/?filter=status:ALL_ORDERS&filter=period:90_DAYS&sort=-timePaid&q=red%20blue&page=8&offset=1400&limit=200';
+  const first=new URL(C.offsetUrl(url,{start:1401,end:1501,total:1501},false));
+  assert.equal(C.scope(first),C.scope(url));assert.equal(first.searchParams.get('offset'),'0');
+  assert.equal(first.searchParams.get('limit'),'200');assert.equal(first.searchParams.has('page'),false);
+  const next=new URL(C.offsetUrl(url,{start:201,end:400,total:1501},true));
+  assert.equal(C.scope(next),C.scope(url));assert.equal(next.searchParams.get('offset'),'400');
+  assert.equal(next.searchParams.get('limit'),'200');
+  for(const range of [null,{start:1,end:200,total:200},{start:1,end:205,total:204},{start:0,end:1,total:3},{start:1,end:1.1,total:3}])
+    assert.equal(C.offsetUrl(url,range,true),'');
+  assert.equal(C.offsetUrl('https://evil.test/sh/ord/',{start:1,end:200,total:201},true),'');
+});
 test('native ranges advance across all pages while distinct multi-item orders count once',()=>{
   const run=state();C.append(run,page([row(1),row(2)],{start:1,end:2,total:4}));
   C.append(run,page([row(2),row(3)],{start:3,end:4,total:4}));

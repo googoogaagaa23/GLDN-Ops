@@ -29,17 +29,20 @@ function ordersHTML(value){
     }).join('');
     return '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main><h1>Manage all orders</h1><p>Results: 1-11 of 11</p><div style="overflow:auto"><table><thead><tr><th>Actions</th><th>Order</th><th>Date sold</th></tr></thead><tbody>'+rows+'</tbody></table></div></main>';
   }
-  const scenario=new URL(value).searchParams.get('scenario')||'normal',data=scenario==='volume'?volume:['large','icon','offset','lazyfooter'].includes(scenario)?large:records,initial=['normal','lazyfooter'].includes(scenario)?2:1;
+  const params=new URL(value).searchParams,scenario=params.get('scenario')||'normal';
+  const data=['volume','conflict'].includes(scenario)?volume:['large','icon','offset','lazyfooter'].includes(scenario)?large:records;
+  const initial=scenario==='conflict'?1+Number(params.get('offset'))/200:['normal','lazyfooter'].includes(scenario)?2:1;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px Arial;margin:0;color:#222}main{max-width:1100px;padding:22px;margin:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #ddd;padding:10px}a{color:#165d9d}nav{padding:16px}button{padding:8px}#native{overflow:auto}@media(max-width:600px){main{padding:12px}td,th{padding:8px}}</style></head><body><header id="gh"><span data-testid="account-username">fixture-seller</span></header><main><div class="heading"><h1>All orders</h1></div><div id="native"></div><script>
   const records=${JSON.stringify(data)},scenario=${JSON.stringify(scenario)};let page=${initial};window.submitted=0;
   function render(){
     if(scenario==='empty'){document.querySelector('#native').innerHTML='<p>No orders found</p>';return;}
-    const per=scenario==='volume'?200:['large','icon','offset','lazyfooter'].includes(scenario)?100:4,start=(page-1)*per,end=Math.min(start+per,records.length),slice=records.slice(start,end);
+    const per=['volume','conflict'].includes(scenario)?200:['large','icon','offset','lazyfooter'].includes(scenario)?100:4,start=(page-1)*per,end=Math.min(start+per,records.length),slice=records.slice(start,end);
     const rows=slice.map(row=>'<tr data-order="'+row.id+'"><td><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">'+row.id+'</a>'+(row.id.endsWith('00005')?'<br><a href="https://www.ebay.com/sh/ord/details?orderid='+row.id+'">Second item in same order</a>':'')+'<span class="sample">'+row.sample+'</span><span hidden>Check Add Tracking</span><span id="gldn-row-'+row.id+'">Check Add Tracking</span></td><td>'+(scenario==='normal'&&row.id.endsWith('00001')?'<time datetime="2026-10-16T01:00:00Z">Oct 15, 2026</time>':row.date)+'</td><td class="order-status">'+(row.canceled?(row.id.endsWith('00008')?'Cancelled':'Canceled'):records.length>100?'Awaiting shipment':'Shipped')+'</td><td class="order-note">'+(row.note==='unknown'?'<textarea aria-label="Unsaved draft">Check Add Tracking</textarea>':row.note==='present'?'0':'<button aria-label="Add note" onclick="window.submitted++">Add note</button>')+'</td></tr>').join('');
     let navigation='<button aria-label="Go to next page" '+(end===records.length?'aria-disabled="true"':'')+' onclick="nextPage()">Next</button>';
     if(scenario==='volume')navigation=Array.from({length:Math.ceil(records.length/per)},(_,i)=>'<button aria-label="Go to page '+(i+1)+'" onclick="page='+(i+1)+';render()">'+(i+1)+'</button>').join('');
     if(scenario==='icon')navigation='<button class="pagination__next" aria-label="More results" '+(end===records.length?'disabled':'')+' onclick="nextPage()">&#8594;</button>';
     if(scenario==='offset')navigation=end<records.length?'<a href="https://www.ebay.com/sh/ord/?filter=status:ALL_ORDERS&scenario=offset&offset='+end+'" onclick="event.preventDefault();nextPage()">&#8594;</a>':'';
+    if(scenario==='conflict')navigation='<a '+(page===2?'':'class="pagination__next"')+' href="?offset='+end+'&limit=200&filter=status:AWAITING_SHIPMENT" onclick="event.preventDefault();window.submitted++">&#8594;</a>';
     document.querySelector('#native').innerHTML=(scenario==='unknown'?'':'<p>Results: '+(start+1)+'-'+end+' of '+records.length+'</p>')+'<table><thead><tr><th>Order number</th><th>Order date</th><th>Status</th><th>Notes</th></tr></thead><tbody>'+rows+'</tbody></table>'+(scenario==='unknown'||scenario==='lazyfooter'&&!window.footerReady?'':'<nav aria-label="Pagination"><button aria-label="Go to page 1" onclick="page=1;render()">1</button><button aria-label="Previous page" '+(page===1?'disabled':'')+' onclick="page--;render()">Previous</button><span aria-current="page" aria-label="Page '+page+'">'+page+'</span>'+navigation+'</nav>');
     if(scenario==='volume')for(const cell of document.querySelectorAll('tbody td')){for(let depth=0;depth<8;depth++){const wrapper=document.createElement('span');while(cell.firstChild)wrapper.append(cell.firstChild);cell.append(wrapper);}}
   }function nextPage(){document.querySelector('#native').insertAdjacentHTML('afterbegin','<span role="progressbar">Loading</span>');setTimeout(()=>{page++;render()},350)}window.addEventListener('scroll',()=>{if(scenario==='lazyfooter'&&!window.footerReady){window.footerReady=true;render()}});render();</script>${scenario==='slow'?'<img alt="Held fixture resource" src="https://www.ebay.com/fixture-hold.png">':''}</main></body></html>`;
@@ -162,7 +165,8 @@ function detailHTML(value){
     const context=await chromium.launchPersistentContext(profile,{channel:'chromium',headless:true,viewport,args:['--disable-extensions-except='+fixture,'--load-extension='+fixture,'--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost']});
     let running=true,navigating,source;const held=new Set();
     try{
-      const route=handler=>{const u=handler.request().url();if(u==='https://www.ebay.com/fixture-hold.png'){held.add(handler);return;}return C.ordersUrl(u)?handler.fulfill({contentType:'text/html',body:ordersHTML(u)}):C.orderUrl(u)?handler.fulfill({contentType:'text/html',body:detailHTML(u)}):handler.abort();};
+      const visits=[];
+      const route=handler=>{const u=handler.request().url();if(u==='https://www.ebay.com/fixture-hold.png'){held.add(handler);return;}if(C.ordersUrl(u))visits.push(u);return C.ordersUrl(u)?handler.fulfill({contentType:'text/html',body:ordersHTML(u)}):C.orderUrl(u)?handler.fulfill({contentType:'text/html',body:detailHTML(u)}):handler.abort();};
       await context.route('https://**/*',route);
       let [worker]=context.serviceWorkers();if(!worker)worker=await context.waitForEvent('serviceworker');
       const targets=new Map();
@@ -275,6 +279,17 @@ function detailHTML(value){
       const sourceVolumeId=await worker.evaluate(async()=> (await chrome.tabs.query({})).find(tab=>tab.url.includes('scenario=volume')&&!globalThis.markers[tab.id])?.id);
       const benchmark=await worker.evaluate(async id=>(await chrome.scripting.executeScript({target:{tabId:id},func:()=>{const start=performance.now(),page=globalThis.GLDN_ORDERS_LEFT_READER('read');return {ms:performance.now()-start,orders:page.rows.length};}}))[0].result,sourceVolumeId);
       assert.equal(benchmark.orders,200);assert.ok(benchmark.ms<5000,'A 200-order DOM snapshot must stay well below the former timeout');
+      const conflictUrl=url.replace('offset=4','scenario=conflict&period=90_DAYS&sort=-timePaid&search=red%20blue');
+      visits.length=0;
+      await source.goto(conflictUrl);
+      await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true'||document.querySelector('#gldn-orders-left')?.shadowRoot?.querySelector('.status.error'),{},{timeout:45000});
+      assert.match(await panel.locator('.status').textContent(),/First 5 pages read.*1000 orders checked across 5 pages/);
+      assert.equal(Number(await panel.getAttribute('data-pending')),C.summary(volume.slice(0,1000)).pending);
+      assert.equal(source.url(),conflictUrl);
+      assert.equal(await source.evaluate(()=>page),1);
+      assert.ok(visits.every(value=>C.scope(value)===C.scope(conflictUrl)));
+      assert.deepEqual(visits.map(value=>Number(new URL(value).searchParams.get('offset'))),[0,0,200,400,600,800]);
+      console.log(JSON.stringify({viewport,conflictingPager:true,sourceFiltersPreserved:true,pages:5,orders:1000}));
       for(const scenario of ['icon','offset','lazyfooter']){
         await source.goto(url.replace('offset=4','scenario='+scenario));
         await source.waitForFunction(()=>document.querySelector('#gldn-orders-left')?.dataset.complete==='true',{},{timeout:45000});

@@ -1,7 +1,9 @@
 # GLDN Ops Master Feature Matrix
 
 Last updated: 2026-12-21
-Current local manifest: 3.12.69
+Current local manifest: 3.12.70
+
+v3.12.70 (E-17, PARTIAL): A pagination link with a different scope is never followed. The owned reader requests the next displayed range under the original filters. Isolated tests cover five 200-order pages, changed filters, seller and total. Signed-in M0 verification and proof video remain outstanding.
 
 v3.12.69 (E-17, PARTIAL): An order-detail reader returning to Orders stays idle until selected, then starts with fresh results. Tests cover redirects, retained tabs, wrong runs and cross-profile rejection. Isolated Chromium coverage only; no signed-in verification or proof video claimed.
 

@@ -1,6 +1,6 @@
 # GLDN Ops Feature Guide
 
-Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.69. Do not edit the generated Markdown or extension HTML directly.
+Generated from `docs/GUIDE_CATALOG.json` for GLDN Ops v3.12.70. Do not edit the generated Markdown or extension HTML directly.
 
 GLDN Ops assists marketplace workflows. It does not replace eBay, Amazon, Poshmark, Walmart, EcomSniper, or the shared Tasks sheet.
 
@@ -142,7 +142,7 @@ A first-five-page total, oldest-first weekday/date groups such as Thursday, 10/1
 - The scan includes the first five native pages under current filters, not later pages or orders outside the selected period/status. If fewer pages exist, the verified end completes the scan early.
 - Any saved note is the placed marker, even if it is not a GLDN profit note. An unsaved draft is not a saved note.
 - Keyword matching uses visible native order text, case-insensitive phrases/whole words and one count per order. Check does not match checkbox, checkout or checked. Keyword counts are separate from note-free orders-left totals.
-- Native numbered, icon-arrow and same-filter offset links are supported. A lazy footer can be revealed once in the owned reader; the visible Orders page is never scrolled by that recovery.
+- If a pagination link changes the filters, the reader keeps the original Orders URL and advances by the displayed result range instead. Recount if the filters or result total change during the scan. A lazy footer can be revealed once in the owned reader; the visible Orders page is never scrolled by that recovery.
 - Switching tabs or moving the source or reader between windows in the same browser profile does not stop the saved run. Stable order rows can be read while other page resources load.
 - If a detail reader returns to the Orders list, select that tab to start a fresh count. The original scan may need Recount. A remounted summary reconnects to its active read. Discarded readers reload once. If the browser freezes a reader, use Open reader to let it resume.
 - Slow browser responses have a thirty-second allowance. A pending request is reused rather than repeatedly queued. Partial failures wait for an explicit Recount instead of automatically restarting.
@@ -152,7 +152,7 @@ A first-five-page total, oldest-first weekday/date groups such as Thursday, 10/1
 
 ### Evidence
 
-Core/background tests cover first-five-page completion without a sixth-page read, keyword/deduplication/cancellation rules, safe review links, saved reader ownership, response reuse and incomplete evidence. Reader-view regressions cover mirrored/retained results, Return without duplicate scans, closed sources, restarts and forged/filter/incognito identity failures. Synthetic real-extension desktop/mobile Chromium checks read nine mixed orders over three pages, 235 over three pages and the first 1,000 of 1,501 orders over five pages, including visible reader mirrors and Return. Native numbered, icon, same-filter offset and lazy-footer pagination are covered. Keyword tests exclude hidden/injected/draft text and include noted orders. Held-resource, eleven-second response, window move, remount, saved-note refresh and partial/no-retry-flood checks remain covered with zero marketplace submissions. Synthetic cases also cover saved notes beside the matching link, full versus partial or pending refunds, scrolling and keyboard focus during updates. Refund fixtures cover delayed note text, a separate row, lazy content, rechecking and unresolved text. Computer 6 was observed reading orders on v3.12.62; signed-in v3.12.63 five-page completion remains pending.
+Core/background tests cover first-five-page completion without a sixth-page read, keyword/deduplication/cancellation rules, safe review links, saved reader ownership, response reuse and incomplete evidence. Reader-view regressions cover mirrored/retained results, Return without duplicate scans, closed sources, restarts and forged/filter/incognito identity failures. Synthetic real-extension desktop/mobile Chromium checks read nine mixed orders over three pages, 235 over three pages and the first 1,000 of 1,501 orders over five pages, including visible reader mirrors and Return. Native numbered, icon, offset, conflicting-link and lazy-footer pagination are covered. Keyword tests exclude hidden/injected/draft text and include noted orders. Held-resource, eleven-second response, window move, remount, saved-note refresh and partial/no-retry-flood checks remain covered with zero marketplace submissions. Synthetic cases also cover saved notes beside the matching link, full versus partial or pending refunds, scrolling and keyboard focus during updates. Refund fixtures cover delayed note text, a separate row, lazy content, rechecking and unresolved text. Computer 6 was observed reading orders on v3.12.62; signed-in v3.12.70 five-page completion remains pending.
 
 
 <a id="offer-review"></a>

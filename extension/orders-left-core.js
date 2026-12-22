@@ -1,6 +1,7 @@
 (function(root,factory){const api=factory();root.GLDN_ORDERS_LEFT=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;})(globalThis,()=>{
   'use strict';
-  const PAGE_LIMIT=5,SCAN_VERSION=4,KEYWORDS=Object.freeze(['Add Tracking','Check']);
+  const PAGE_LIMIT=5,SCAN_VERSION=5,KEYWORDS=Object.freeze(['Add Tracking','Check']);
+  const paging=/^(offset|page|pgn|pageNumber|pagination|limit|pageSize|itemsPerPage)$/i;
   const text=value=>String(value??'').replace(/\s+/g,' ').trim();
   const keywordMatches=value=>KEYWORDS.filter((keyword,index)=>(index===0?/\badd\s+tracking\b/i:/\bcheck\b/i).test(text(value)));
   function ordersUrl(value){
@@ -8,8 +9,21 @@
   }
   function scope(value){
     const u=ordersUrl(value);if(!u)return '';
-    for(const key of [...u.searchParams.keys()])if(/^(offset|page|pgn|pageNumber|pagination|limit|pageSize|itemsPerPage)$/i.test(key))u.searchParams.delete(key);
+    for(const key of [...u.searchParams.keys()])if(paging.test(key))u.searchParams.delete(key);
     u.pathname='/sh/ord/';u.hash='';u.searchParams.sort();return u.href;
+  }
+  function offsetUrl(source,range,forward){
+    const url=ordersUrl(source),{start,end,total}=range||{};
+    if(!url||![start,end,total].every(Number.isSafeInteger)||start<1||end<start||end>total||
+      (forward?end===total:start===1))return '';
+    // Never copy a filter, destination or offset from a conflicting link.
+    const size=forward||end<total?end-start+1:null;
+    for(const key of [...url.searchParams.keys()]){
+      if(paging.test(key)&&(size||!/^(limit|pageSize|itemsPerPage)$/i.test(key)))url.searchParams.delete(key);
+    }
+    url.searchParams.set('offset',String(forward?end:0));
+    if(size)url.searchParams.set('limit',String(size));
+    return url.href;
   }
   function orderUrl(value){
     try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||!/(^|\.)ebay\.com$/i.test(u.hostname)||!/^\/(sh|mesh)\/ord\/details\/?$/i.test(u.pathname))return null;
@@ -95,5 +109,5 @@
     state.account ||= page.account;
     return state;
   }
-  return Object.freeze({PAGE_LIMIT,SCAN_VERSION,KEYWORDS,text,keywordMatches,ordersUrl,scope,orderUrl,date,dateLabel,needsNoteText,summary,append});
+  return Object.freeze({PAGE_LIMIT,SCAN_VERSION,KEYWORDS,text,keywordMatches,ordersUrl,scope,offsetUrl,orderUrl,date,dateLabel,needsNoteText,summary,append});
 });

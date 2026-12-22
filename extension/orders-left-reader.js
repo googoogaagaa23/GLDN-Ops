@@ -148,7 +148,7 @@
     const current=all('[aria-current="page"],.pagination__item--current').map(number).find(Boolean);
     const page=current||(range?.start===1?1:range&&range.end>range.start?Math.ceil(range.start/(range.end-range.start+1)):null);
     const nativeOffset=offset=>nodes.find(el=>{
-      if(!roots.length||el.tagName!=='A'||C.scope(el.href)!==C.scope(location.href))return false;
+      if(!roots.length||el.tagName!=='A'||!C.ordersUrl(el.href))return false;
       const value=new URL(el.href).searchParams.get('offset');return value!==null&&/^\d+$/.test(value)&&Number(value)===offset;
     });
     const find=(direction,classes,rel)=>nodes.find(el=>el.matches(classes)||el.getAttribute('rel')===rel||new RegExp('^(?:(?:go|navigate) to (?:the )?)?'+direction+'(?: (?:search|results?))?(?: page)?(?:,? page \\d+)?$','i').test(signal(el))&&(roots.length||/\bpage\b/i.test(signal(el))));
@@ -220,7 +220,12 @@
       }
       if(!['first','previous','next'].includes(action))throw Error('Unknown order-count reader action.');
       const page=snapshot(),control=navigation(page.range)[action];if(!control||disabled(control))throw Error('The requested native order page is unavailable.');
-      if(control.tagName==='A'&&control.href&&C.scope(control.href)!==C.scope(location.href))throw Error('The pagination control changes the order filters.');
+      if(args.scope&&args.scope!==page.scope)throw Error('The reader order filters changed.');
+      if(args.range&&(!page.range||['start','end','total'].some(key=>page.range[key]!==args.range[key])))throw Error('The order range changed. Recount to refresh it.');
+      if(control.tagName==='A'&&control.href&&C.scope(control.href)!==page.scope){
+        if(!page.range)throw Error('The next order range could not be verified. Recount to refresh it.');
+        return {useOffset:true};
+      }
       control.click();return {changed:true};
     }finally{cache=null;}
   };
